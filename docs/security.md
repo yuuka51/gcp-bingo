@@ -97,7 +97,7 @@ git config core.hooksPath .githooks
 ./scripts/secret-scan.sh
 ```
 
-Gitleaksのバージョンは固定し、ローカルとCIで同じバージョンを使います。具体的なバージョンと引数は実装時に公式ドキュメントを確認して決めます。
+Gitleaksのバージョンは `8.30.1` に固定し、`scripts/install-gitleaks.sh` がOS・CPUごとに固定したSHA-256チェックサムを検証してから取得します。ローカルとCIで同じバージョンを使います。
 
 ## 6. 誤検知の扱い
 
@@ -143,15 +143,26 @@ GitHub Actions
 - イベント後の保存期間と削除手順は、実装・運用タスクで確定する。
 - 調査ログへ名前、UID、カード内容を必要以上に出さない。
 
-## 10. 実装時の確認項目
+## 10. 依存関係の監査
 
-- [ ] `.gitignore` に禁止ファイルを追加した
-- [ ] `firebase-config.example.js` と `.firebaserc.example` はプレースホルダーだけである
-- [ ] Gitleaksのバージョンを固定した
-- [ ] `scripts/secret-scan.sh` を作成した
-- [ ] pre-commitとpre-pushが共通スクリプトを呼ぶ
-- [ ] GitHub ActionsがPRとpushで動く
-- [ ] 意図的なダミー秘密情報を検出するCIテストがある
-- [ ] GitHub Secret Scanning / Push Protectionを確認した
-- [ ] サービスアカウント鍵がリポジトリ、GitHub Secrets、ログにない
-- [ ] 漏えい時のローテーション手順をREADMEから参照できる
+テスト用依存は `tests/package-lock.json` で固定し、次を実行します。
+
+```bash
+cd tests
+npm audit --audit-level=high
+```
+
+`@grpc/grpc-js` は修正版の `1.14.7` へoverrideしています。残るmoderate警告はFirebase CLIの推移依存で、アプリ本体へ配信されない開発・Emulator用コードです。互換性のある上流更新が公開された時点で追随し、highまたはcriticalが再発した場合はCI相当の検査を失敗として扱います。`npm audit fix --force` によるFirebase関連パッケージの大幅なダウングレードは行いません。
+
+## 11. 実装時の確認項目
+
+- [x] `.gitignore` に禁止ファイルを追加した
+- [x] `firebase-config.example.js` と `.firebaserc.example` はプレースホルダーだけである
+- [x] Gitleaksのバージョンを固定した
+- [x] `scripts/secret-scan.sh` を作成した
+- [x] pre-commitとpre-pushが共通スクリプトを呼ぶ
+- [x] GitHub ActionsがPRとpushで動く
+- [x] 意図的なダミー秘密情報を検出するCIテストがある
+- [ ] GitHub Secret Scanning / Push Protectionを確認した（リポジトリ管理者が設定）
+- [x] サービスアカウント鍵がリポジトリ、GitHub Secrets、ログにない
+- [x] 漏えい時のローテーション手順をREADMEから参照できる
