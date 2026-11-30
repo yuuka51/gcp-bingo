@@ -1,0 +1,121 @@
+import test, { after, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { collection, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectId = "demo-gcp-bingo";
+let environment;
+
+const topics = Array.from({ length: 24 }, (_, index) => ({
+  id: `t${index}`,
+  name: `Topic ${index}`,
+  desc: "Description",
+  iconKey: `i${index}`,
+}));
+const card = [...topics.slice(0, 12).map(({ id }) => id), "FREE", ...topics.slice(12).map(({ id }) => id)];
+
+function roomData(hostUid = "host", overrides = {}) {
+  return {
+    hostUid,
+    title: "Test room",
+    status: "open",
+    topics,
+    drawn: [],
+    createdAt: Timestamp.now(),
+    schedule: { startedAt: null, introMin: 3, drawMin: 15, rankingMin: 10, bufferMin: 2 },
+    prizes: { double: 5, single: 15 },
+    result: { entries: [] },
+    ...overrides,
+  };
+}
+
+async function seedRoom(overrides = {}) {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1"), roomData("host", overrides));
+  });
+}
+
+before(async () => {
+  environment = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      rules: fs.readFileSync(path.resolve(__dirname, "../../firestore.rules"), "utf8"),
+      host: "127.0.0.1",
+      port: 8080,
+    },
+  });
+});
+
+beforeEach(async () => environment.clearFirestore());
+after(async () => environment.cleanup());
+
+test("rooms require authentication, allow get, and always deny list", async () => {
+  await seedRoom();
+  await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "rooms/room1")));
+  await assertSucceeds(getDoc(doc(environment.authenticatedContext("player").firestore(), "rooms/room1")));
+  await assertFails(getDocs(collection(environment.authenticatedContext("player").firestore(), "rooms")));
+});
+
+test("authenticated users can create valid rooms only for their own UID", async () => {
+  const db = environment.authenticatedContext("creator").firestore();
+  await assertSucceeds(setDoc(doc(db, "rooms/valid"), roomData("creator")));
+  await assertFails(setDoc(doc(db, "rooms/wrong-host"), roomData("someone-else")));
+  await assertFails(setDoc(doc(db, "rooms/few-topics"), roomData("creator", { topics: topics.slice(0, 23) })));
+});
+
+test("only the host can update rooms and status cannot move backwards", async () => {
+  await seedRoom();
+  await assertFails(updateDoc(doc(environment.authenticatedContext("player").firestore(), "rooms/room1"), { drawn: ["t0"] }));
+  const hostDb = environment.authenticatedContext("host").firestore();
+  await assertSucceeds(updateDoc(doc(hostDb, "rooms/room1"), { drawn: ["t0"] }));
+  await assertSucceeds(updateDoc(doc(hostDb, "rooms/room1"), { status: "ranking", rankingStartedAt: Timestamp.now() }));
+  await assertFails(updateDoc(doc(hostDb, "rooms/room1"), { status: "open" }));
+});
+
+test("players can create and update only their own document while room is open", async () => {
+  await seedRoom();
+  const playerDb = environment.authenticatedContext("player").firestore();
+  const player = { name: "Alice", card, marked: [], joinedAt: Timestamp.now(), bingoCount: 0 };
+  await assertSucceeds(setDoc(doc(playerDb, "rooms/room1/players/player"), player));
+  await assertFails(setDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/players/player2"), player));
+  await assertSucceeds(updateDoc(doc(playerDb, "rooms/room1/players/player"), { marked: [0], bingoCount: 0 }));
+  await assertFails(updateDoc(doc(playerDb, "rooms/room1/players/player"), { name: "Changed" }));
+  await assertSucceeds(getDoc(doc(environment.authenticatedContext("host").firestore(), "rooms/room1/players/player")));
+  await assertFails(getDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/players/player")));
+});
+
+test("first bingo atomically updates the player and creates one event", async () => {
+  await seedRoom({ drawn: ["t0", "t1", "t2", "t3", "t4"] });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3], joinedAt: Timestamp.now(), bingoCount: 0 });
+  });
+  const db = environment.authenticatedContext("player").firestore();
+  const batch = writeBatch(db);
+  const at = Timestamp.now();
+  batch.update(doc(db, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: at });
+  batch.set(doc(db, "rooms/room1/events/player"), { type: "bingo", uid: "player", playerName: "Alice", at });
+  await assertSucceeds(batch.commit());
+});
+
+test("events are one document per participant and cannot be changed", async () => {
+  await seedRoom();
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3, 4], joinedAt: Timestamp.now(), bingoCount: 1, bingoAt: Timestamp.now() });
+  });
+  const playerDb = environment.authenticatedContext("player").firestore();
+  const event = { type: "bingo", uid: "player", playerName: "Alice", at: Timestamp.now() };
+  await assertSucceeds(setDoc(doc(playerDb, "rooms/room1/events/player"), event));
+  await assertFails(setDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/events/player2"), event));
+  await assertFails(updateDoc(doc(playerDb, "rooms/room1/events/player"), { playerName: "Changed" }));
+  await assertSucceeds(getDocs(collection(environment.authenticatedContext("other").firestore(), "rooms/room1/events")));
+});
+
+test("player writes stop after ranking begins", async () => {
+  await seedRoom({ status: "ranking", rankingStartedAt: Timestamp.now() });
+  const db = environment.authenticatedContext("player").firestore();
+  await assertFails(setDoc(doc(db, "rooms/room1/players/player"), { name: "Alice", card, marked: [], joinedAt: Timestamp.now(), bingoCount: 0 }));
+});
