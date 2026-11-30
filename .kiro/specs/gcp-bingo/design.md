@@ -205,7 +205,7 @@ const LINES = [
 2. `marked` に `i` を足した配列から `newCount = countLines(...)` を計算する。
 3. 分岐する。
    - `newCount === 0` または2列目以降: `updateDoc(players/{uid}, { marked: arrayUnion(i), bingoCount: newCount })` の **1回** で済ませる(R7-13、R8-8)。
-   - 初めて1列揃った(`bingoAt` が未設定かつ `newCount >= 1`): `writeBatch` で `players` の更新(`marked`、`bingoCount`、`bingoAt: serverTimestamp()`)と、`events/{uid}` の作成(`type`, `uid`, `playerName`, `at: serverTimestamp()`)を **同時に** 書く。片方だけが残ることを防ぐ(R8-2)。
+   - 初めて1列揃った(`bingoAt` が未設定かつ `newCount >= 1`): トランザクションで最新の `players` を再取得し、`players` の更新(`marked`、`bingoCount`、`bingoAt: serverTimestamp()`)と、`events/{uid}` の作成(`type`, `uid`, `playerName`, `at: serverTimestamp()`)を **同時に** 書く。片方だけが残ることと、複数タブによる穴開けの上書きを防ぐ(R8-2)。
 4. 画面の演出と列数表示は、ローカルの計算結果で即時に更新する。
 
 `status` が `open` でない場合は、タップを無効にする(R7-8)。
