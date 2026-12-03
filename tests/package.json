@@ -17,6 +17,7 @@
     "firebase-tools": "15.37.0"
   },
   "overrides": {
-    "@grpc/grpc-js": "1.14.7"
+    "@grpc/grpc-js": "1.14.7",
+    "tar": "8.1.0"
   }
 }
