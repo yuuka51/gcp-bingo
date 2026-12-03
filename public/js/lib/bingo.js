@@ -34,6 +34,14 @@ export function completedLines(card, markedIndexes, drawnTopicIds) {
   return LINES.filter((line) => line.every((index) => isOpenCell(card, index, marked, drawn)));
 }
 
+// 同じマスの連続タップで bingoCount が二重加算されないよう、保存済みの marked から毎回数え直す
+export function applyMark({ card, marked, bingoCount = 0 }, index, drawnTopicIds) {
+  if (index === 12 || marked.includes(index)) return { changed: false, marked, bingoCount, firstBingo: false };
+  const nextMarked = [...marked, index].sort((a, b) => a - b);
+  const nextCount = countBingos(card, nextMarked, drawnTopicIds);
+  return { changed: true, marked: nextMarked, bingoCount: nextCount, firstBingo: bingoCount === 0 && nextCount > 0 };
+}
+
 export function countBingos(card, markedIndexes, drawnTopicIds) {
   return completedLines(card, markedIndexes, drawnTopicIds).length;
 }

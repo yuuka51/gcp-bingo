@@ -1,5 +1,5 @@
 import { createRoom } from "../data/rooms.js";
-import { inspectTopics } from "../lib/topics.js";
+import { inspectTopics, pickTopics } from "../lib/topics.js";
 import { clear, h, section } from "../ui/dom.js";
 import { showToast } from "../ui/toast.js";
 
@@ -47,6 +47,21 @@ export function renderHome(root, { db, user }) {
     }
   } }, "サンプル30件を読み込む");
 
+  let pool = null;
+  const pick = h("button", { type: "button", className: "secondary", onclick: async () => {
+    try {
+      pool ??= await fetch("/samples/topics.pool.json").then((response) => {
+        if (!response.ok) throw new Error("お題プールを読み込めません。");
+        return response.json();
+      });
+      input.value = JSON.stringify(pickTopics(pool), null, 2);
+      pick.textContent = "再抽選";
+      validate();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  } }, "プールから30件を抽選");
+
   const form = h("form", { onsubmit: async (event) => {
     event.preventDefault();
     if (!validTopics) return;
@@ -61,7 +76,7 @@ export function renderHome(root, { db, user }) {
   } },
   h("label", {}, "ルーム名", title),
   h("label", {}, "お題JSON", input),
-  h("div", { className: "button-row" }, file, sample),
+  h("div", { className: "button-row" }, pick, file, sample),
   result, create);
 
   root.append(

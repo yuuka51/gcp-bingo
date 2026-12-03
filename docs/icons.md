@@ -46,3 +46,15 @@ Google Cloudの公式アイコンはリポジトリへコミットしません�
 | secret-manager | `secret-manager.svg` |
 | cloud-logging | `cloud-logging.svg` |
 | cloud-monitoring | `cloud-monitoring.svg` |
+| cloud-build | `cloud-build.svg` |
+| artifact-registry | `artifact-registry.svg` |
+| cloud-scheduler | `cloud-scheduler.svg` |
+| cloud-tasks | `cloud-tasks.svg` |
+| eventarc | `eventarc.svg` |
+| cloud-armor | `cloud-armor.svg` |
+| cloud-kms | `cloud-kms.svg` |
+| cloud-deploy | `cloud-deploy.svg` |
+| workflows | `workflows.svg` |
+| cloud-trace | `cloud-trace.svg` |
+| document-ai | `document-ai.svg` |
+| filestore | `filestore.svg` |

@@ -63,6 +63,21 @@ export function inspectTopics(input) {
   return { topics, size, errors };
 }
 
+export const PICK_COUNT = 30;
+
+export function pickTopics(pool, count = PICK_COUNT, random = Math.random) {
+  if (!Array.isArray(pool) || pool.length < count) {
+    throw new Error(`お題プールは${count}件以上必要です。現在は${Array.isArray(pool) ? pool.length : 0}件です。`);
+  }
+  // 部分Fisher-Yatesで先頭count件だけ確定させ、プール全体の並べ替えを避ける
+  const copy = [...pool];
+  for (let index = 0; index < count; index += 1) {
+    const target = index + Math.floor(random() * (copy.length - index));
+    [copy[index], copy[target]] = [copy[target], copy[index]];
+  }
+  return copy.slice(0, count);
+}
+
 export function parseTopics(input) {
   const result = inspectTopics(input);
   if (result.errors.length) throw new TopicValidationError(result.errors);

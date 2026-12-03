@@ -1,7 +1,7 @@
 import {
   collection, doc, onSnapshot, orderBy, query, runTransaction, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { countBingos, createCard } from "../lib/bingo.js";
+import { applyMark, createCard } from "../lib/bingo.js";
 
 export async function joinRoom(db, room, uid, name) {
   const reference = doc(db, "rooms", room.id, "players", uid);
@@ -41,11 +41,9 @@ export async function markCell(db, room, player, index) {
     const snapshot = await transaction.get(playerRef);
     if (!snapshot.exists()) throw new Error("参加者情報が見つかりません。");
     const current = snapshot.data();
-    if (current.marked.includes(index)) return { changed: false, bingoCount: current.bingoCount ?? 0 };
-    const marked = [...current.marked, index].sort((a, b) => a - b);
-    const bingoCount = countBingos(current.card, marked, room.drawn);
+    const { changed, marked, bingoCount, firstBingo } = applyMark(current, index, room.drawn);
+    if (!changed) return { changed: false, bingoCount };
     const update = { marked, bingoCount };
-    const firstBingo = (current.bingoCount ?? 0) === 0 && bingoCount > 0;
     if (firstBingo) {
       update.bingoAt = serverTimestamp();
       transaction.set(doc(db, "rooms", room.id, "events", player.uid), {
