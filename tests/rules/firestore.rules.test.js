@@ -76,6 +76,23 @@ test("only the host can update rooms and status cannot move backwards", async ()
   await assertFails(updateDoc(doc(hostDb, "rooms/room1"), { status: "open" }));
 });
 
+test("the host can cancel an open room by closing it directly, and a closed room stays closed", async () => {
+  await seedRoom();
+  const hostDb = environment.authenticatedContext("host").firestore();
+  await assertFails(updateDoc(doc(environment.authenticatedContext("player").firestore(), "rooms/room1"), { status: "closed" }));
+  await assertSucceeds(updateDoc(doc(hostDb, "rooms/room1"), { status: "closed" }));
+  await assertFails(updateDoc(doc(hostDb, "rooms/room1"), { status: "open" }));
+});
+
+test("a card that repeats the same topic is rejected", async () => {
+  await seedRoom();
+  const db = environment.authenticatedContext("player").firestore();
+  const duplicated = [...card];
+  duplicated[0] = card[1];
+  await assertFails(setDoc(doc(db, "rooms/room1/players/player"), { name: "Alice", card: duplicated, marked: [], joinedAt: Timestamp.now(), bingoCount: 0 }));
+  await assertSucceeds(setDoc(doc(db, "rooms/room1/players/player"), { name: "Alice", card, marked: [], joinedAt: Timestamp.now(), bingoCount: 0 }));
+});
+
 test("players can create and update only their own document while room is open", async () => {
   await seedRoom();
   const playerDb = environment.authenticatedContext("player").firestore();

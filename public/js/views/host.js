@@ -28,6 +28,8 @@ export function renderHost(root, { db, user, roomId }) {
   let room = null;
   let roomLoaded = false;
   let players = [];
+  // 初回の参加者取得前に集計・終了すると、参加者ゼロで順位を作ってしまう
+  let playersLoaded = false;
   let timer = null;
   let talkTimer = null;
   let talkDeadline = null;
@@ -35,7 +37,7 @@ export function renderHost(root, { db, user, roomId }) {
   const cleanup = [];
 
   cleanup.push(subscribeRoom(db, roomId, (value) => { roomLoaded = true; room = value; draw(); }, (error) => showToast(error.message, "error")));
-  cleanup.push(subscribePlayers(db, roomId, (value) => { players = value; draw(); }, (error) => {
+  cleanup.push(subscribePlayers(db, roomId, (value) => { players = value; playersLoaded = true; draw(); }, (error) => {
     if (room?.hostUid === user.uid) showToast(error.message, "error");
   }));
 
@@ -147,7 +149,7 @@ export function renderHost(root, { db, user, roomId }) {
 
   function ranking() {
     if (!hasAggregated) {
-      return section("ランキング集計", h("p", {}, "抽選結果と全参加者のカードを再検証して順位を作成します。"), h("button", { type: "button", onclick: () => { hasAggregated = true; draw(); } }, "集計"));
+      return section("ランキング集計", h("p", {}, "抽選結果と全参加者のカードを再検証して順位を作成します。"), h("button", { type: "button", disabled: !playersLoaded, onclick: () => { hasAggregated = true; draw(); } }, playersLoaded ? "集計" : "参加者を読み込み中..."));
     }
     const storageKey = `gcpbingo:tie:${roomId}`;
     let saved;
@@ -204,7 +206,7 @@ export function renderHost(root, { db, user, roomId }) {
     const board = leaderboard(published);
     const fullscreen = h("button", { type: "button", className: "secondary", onclick: () => board.requestFullscreen?.() }, "リーダーボードを全画面表示");
     const close = h("button", {
-      type: "button", className: "danger-button", disabled: published.length < queue.length, onclick: async () => {
+      type: "button", className: "danger-button", disabled: !playersLoaded || published.length < queue.length, onclick: async () => {
         try { await closeRoom(db, roomId); } catch (error) { showToast(error.message, "error"); }
       }
     }, "ルームを終了");
@@ -221,6 +223,14 @@ export function renderHost(root, { db, user, roomId }) {
     if (!room) return root.append(section("ルームが見つかりません", h("a", { href: "#/" }, "トップへ戻る")));
     if (room.hostUid !== user.uid) return root.append(section("ホスト権限がありません", h("p", {}, "このルームを作成したブラウザで開いてください。"), h("a", { href: `#/play/${roomId}` }, "参加者画面を開く")));
     root.append(h("div", { className: "host-title" }, h("div", {}, h("h1", {}, room.title), h("small", {}, `Room: ${roomId}`)), h("span", { className: "state" }, room.status)));
+    if (room.status === "open") {
+      root.append(h("div", { className: "button-row" }, h("button", {
+        type: "button", className: "danger-button small", onclick: async () => {
+          if (!confirm("イベントを中止してルームを終了しますか？再開はできません。")) return;
+          try { await closeRoom(db, roomId); } catch (error) { showToast(error.message, "error"); }
+        }
+      }, "イベントを中止")));
+    }
     if (room.status === "closed") root.append(leaderboard(room.result?.entries ?? []));
     else if (room.status === "ranking") root.append(ranking());
     else if (!room.schedule?.startedAt) root.append(preparation());

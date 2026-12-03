@@ -63,7 +63,7 @@ service cloud.firestore {
 
     function validStatusTransition() {
       return request.resource.data.status == resource.data.status
-        || (resource.data.status == 'open' && request.resource.data.status == 'ranking')
+        || (resource.data.status == 'open' && request.resource.data.status in ['ranking', 'closed'])
         || (resource.data.status == 'ranking' && request.resource.data.status == 'closed');
     }
 
@@ -103,6 +103,7 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 20
           && request.resource.data.card is list
           && request.resource.data.card.size() == 25
+          && request.resource.data.card.toSet().size() == 25
           && request.resource.data.card[12] == 'FREE'
           && request.resource.data.marked == []
           && request.resource.data.joinedAt is timestamp

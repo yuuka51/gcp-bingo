@@ -40,5 +40,7 @@ export async function initializeFirebaseServices() {
     const user = auth.currentUser ?? await waitForUser(auth);
     return { app, auth, db, user };
   })();
+  // 失敗したPromiseを残すと再試行ボタンが同じ失敗を返し続けるため、失敗時はキャッシュを捨てる
+  initialized.catch(() => { initialized = undefined; });
   return initialized;
 }
