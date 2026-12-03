@@ -58,7 +58,8 @@ public/
       confetti.js            紙吹雪
       toast.js               通知
   icons/                     gitignore。公式アイコン
-samples/topics.sample.json   30件前後
+samples/topics.sample.json   30件前後(手動登録の例)
+samples/topics.pool.json     お題プール(40〜60件。ランダム30件の抽出元)
 tests/
   package.json               テスト用のみ(アプリ本体にはビルドなし)
   unit/                      lib/ の純関数のテスト
