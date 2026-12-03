@@ -1,0 +1,254 @@
+[
+  {
+    "id": "compute-engine",
+    "name": "Compute Engine",
+    "desc": "Google Cloud上で仮想マシンを実行するコンピューティングサービス。",
+    "iconKey": "compute-engine"
+  },
+  {
+    "id": "cloud-run",
+    "name": "Cloud Run",
+    "desc": "コンテナ化したアプリをサーバーレスで実行するサービス。",
+    "iconKey": "cloud-run"
+  },
+  {
+    "id": "gke",
+    "name": "Google Kubernetes Engine",
+    "desc": "マネージドKubernetesクラスタを提供するサービス。",
+    "iconKey": "gke"
+  },
+  {
+    "id": "app-engine",
+    "name": "App Engine",
+    "desc": "アプリケーションをマネージド環境で実行するPaaS。",
+    "iconKey": "app-engine"
+  },
+  {
+    "id": "cloud-functions",
+    "name": "Cloud Run functions",
+    "desc": "イベント駆動の関数を実行するサーバーレスサービス。",
+    "iconKey": "cloud-functions"
+  },
+  {
+    "id": "cloud-storage",
+    "name": "Cloud Storage",
+    "desc": "オブジェクトを保存するスケーラブルなストレージ。",
+    "iconKey": "cloud-storage"
+  },
+  {
+    "id": "cloud-sql",
+    "name": "Cloud SQL",
+    "desc": "MySQL、PostgreSQL、SQL Server向けのマネージドデータベース。",
+    "iconKey": "cloud-sql"
+  },
+  {
+    "id": "alloydb",
+    "name": "AlloyDB for PostgreSQL",
+    "desc": "PostgreSQL互換の高性能なフルマネージドデータベース。",
+    "iconKey": "alloydb"
+  },
+  {
+    "id": "spanner",
+    "name": "Spanner",
+    "desc": "グローバルな整合性と水平スケーリングを備えたリレーショナルデータベース。",
+    "iconKey": "spanner"
+  },
+  {
+    "id": "firestore",
+    "name": "Firestore",
+    "desc": "リアルタイム同期に対応したサーバーレスのドキュメントデータベース。",
+    "iconKey": "firestore"
+  },
+  {
+    "id": "bigtable",
+    "name": "Bigtable",
+    "desc": "大規模な低レイテンシ処理向けのワイドカラムデータベース。",
+    "iconKey": "bigtable"
+  },
+  {
+    "id": "memorystore",
+    "name": "Memorystore",
+    "desc": "RedisとMemcached向けのマネージドインメモリデータストア。",
+    "iconKey": "memorystore"
+  },
+  {
+    "id": "bigquery",
+    "name": "BigQuery",
+    "desc": "大規模データを分析するサーバーレスデータウェアハウス。",
+    "iconKey": "bigquery"
+  },
+  {
+    "id": "dataflow",
+    "name": "Dataflow",
+    "desc": "Apache Beamによるバッチ・ストリームデータ処理サービス。",
+    "iconKey": "dataflow"
+  },
+  {
+    "id": "dataproc",
+    "name": "Dataproc",
+    "desc": "Apache SparkやHadoopを実行するマネージドサービス。",
+    "iconKey": "dataproc"
+  },
+  {
+    "id": "pubsub",
+    "name": "Pub/Sub",
+    "desc": "非同期メッセージを配信するスケーラブルなサービス。",
+    "iconKey": "pubsub"
+  },
+  {
+    "id": "composer",
+    "name": "Cloud Composer",
+    "desc": "Apache Airflowベースのワークフローオーケストレーションサービス。",
+    "iconKey": "composer"
+  },
+  {
+    "id": "looker",
+    "name": "Looker",
+    "desc": "データ分析とビジネスインテリジェンスのプラットフォーム。",
+    "iconKey": "looker"
+  },
+  {
+    "id": "vertex-ai",
+    "name": "Vertex AI",
+    "desc": "機械学習モデルと生成AIアプリを構築・運用する統合基盤。",
+    "iconKey": "vertex-ai"
+  },
+  {
+    "id": "vision-ai",
+    "name": "Cloud Vision API",
+    "desc": "画像からラベルや文字などを検出するAIサービス。",
+    "iconKey": "vision-ai"
+  },
+  {
+    "id": "speech-to-text",
+    "name": "Speech-to-Text",
+    "desc": "音声をテキストへ変換するAIサービス。",
+    "iconKey": "speech-to-text"
+  },
+  {
+    "id": "translation",
+    "name": "Cloud Translation",
+    "desc": "テキストを複数の言語へ翻訳するAIサービス。",
+    "iconKey": "translation"
+  },
+  {
+    "id": "vpc",
+    "name": "Virtual Private Cloud",
+    "desc": "Google Cloudリソース向けの仮想ネットワーク。",
+    "iconKey": "vpc"
+  },
+  {
+    "id": "cloud-load-balancing",
+    "name": "Cloud Load Balancing",
+    "desc": "トラフィックを複数のバックエンドへ分散するサービス。",
+    "iconKey": "cloud-load-balancing"
+  },
+  {
+    "id": "cloud-cdn",
+    "name": "Cloud CDN",
+    "desc": "コンテンツをエッジから配信するCDNサービス。",
+    "iconKey": "cloud-cdn"
+  },
+  {
+    "id": "cloud-dns",
+    "name": "Cloud DNS",
+    "desc": "高可用性を備えたマネージドDNSサービス。",
+    "iconKey": "cloud-dns"
+  },
+  {
+    "id": "iam",
+    "name": "Identity and Access Management",
+    "desc": "Google Cloudリソースへのアクセス権を管理するサービス。",
+    "iconKey": "iam"
+  },
+  {
+    "id": "secret-manager",
+    "name": "Secret Manager",
+    "desc": "APIキーなどの機密情報を保存・管理するサービス。",
+    "iconKey": "secret-manager"
+  },
+  {
+    "id": "cloud-logging",
+    "name": "Cloud Logging",
+    "desc": "アプリとGoogle Cloudサービスのログを収集・分析するサービス。",
+    "iconKey": "cloud-logging"
+  },
+  {
+    "id": "cloud-monitoring",
+    "name": "Cloud Monitoring",
+    "desc": "メトリクス、ダッシュボード、アラートを提供する監視サービス。",
+    "iconKey": "cloud-monitoring"
+  },
+  {
+    "id": "cloud-build",
+    "name": "Cloud Build",
+    "desc": "ソースコードのビルド、テスト、デプロイを自動化するCI/CDサービス。",
+    "iconKey": "cloud-build"
+  },
+  {
+    "id": "artifact-registry",
+    "name": "Artifact Registry",
+    "desc": "コンテナイメージや言語パッケージを保管・管理するサービス。",
+    "iconKey": "artifact-registry"
+  },
+  {
+    "id": "cloud-scheduler",
+    "name": "Cloud Scheduler",
+    "desc": "cron形式でジョブを定期実行できるマネージドスケジューラ。",
+    "iconKey": "cloud-scheduler"
+  },
+  {
+    "id": "cloud-tasks",
+    "name": "Cloud Tasks",
+    "desc": "非同期タスクをキューで管理し、実行速度や再試行を制御するサービス。",
+    "iconKey": "cloud-tasks"
+  },
+  {
+    "id": "eventarc",
+    "name": "Eventarc",
+    "desc": "Google Cloudなどのイベントをサービスへ配信するイベント連携基盤。",
+    "iconKey": "eventarc"
+  },
+  {
+    "id": "cloud-armor",
+    "name": "Cloud Armor",
+    "desc": "DDoS対策とWebアプリケーションファイアウォールを提供するセキュリティサービス。",
+    "iconKey": "cloud-armor"
+  },
+  {
+    "id": "cloud-kms",
+    "name": "Cloud KMS",
+    "desc": "暗号鍵を作成・管理するサービス。",
+    "iconKey": "cloud-kms"
+  },
+  {
+    "id": "cloud-deploy",
+    "name": "Cloud Deploy",
+    "desc": "GKEなどへの継続的デリバリーをマネージドで提供するサービス。",
+    "iconKey": "cloud-deploy"
+  },
+  {
+    "id": "workflows",
+    "name": "Workflows",
+    "desc": "複数のサービスやAPI呼び出しを順番に組み合わせて実行するサービス。",
+    "iconKey": "workflows"
+  },
+  {
+    "id": "cloud-trace",
+    "name": "Cloud Trace",
+    "desc": "アプリケーションのレイテンシを分散トレースで可視化するサービス。",
+    "iconKey": "cloud-trace"
+  },
+  {
+    "id": "document-ai",
+    "name": "Document AI",
+    "desc": "文書から情報を抽出して構造化データに変えるAIサービス。",
+    "iconKey": "document-ai"
+  },
+  {
+    "id": "filestore",
+    "name": "Filestore",
+    "desc": "NFSでマウントできるマネージドのファイルストレージ。",
+    "iconKey": "filestore"
+  }
+]

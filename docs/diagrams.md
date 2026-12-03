@@ -227,7 +227,7 @@ flowchart TD
   E -- はい --> E1[何もしない]
   E -- いいえ --> F[marked に追加して<br/>12本の列を再計算]
   F --> G{初めて1列揃った?}
-  G -- はい --> H[writeBatchで<br/>players更新 + events作成]
+  G -- はい --> H[トランザクションで<br/>players更新 + events作成]
   H --> I[本人に紙吹雪<br/>全員に通知]
   G -- いいえ --> J[playersを1回更新<br/>marked + bingoCount]
   J --> K{2列以上になった?}

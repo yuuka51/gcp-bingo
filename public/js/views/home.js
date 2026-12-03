@@ -1,0 +1,89 @@
+import { createRoom } from "../data/rooms.js";
+import { inspectTopics, pickTopics } from "../lib/topics.js";
+import { clear, h, section } from "../ui/dom.js";
+import { showToast } from "../ui/toast.js";
+
+export function renderHome(root, { db, user }) {
+  clear(root);
+  const title = h("input", { type: "text", maxlength: 80, value: "Google Cloud ビンゴ", required: true });
+  const input = h("textarea", { rows: 12, spellcheck: false, placeholder: "お題JSONを貼り付けてください" });
+  const file = h("input", { type: "file", accept: "application/json,.json" });
+  const result = h("div", { className: "validation", ariaLive: "polite" });
+  const preview = h("div", { className: "topic-preview" });
+  const create = h("button", { type: "submit", disabled: true }, "ルームを作成");
+  let validTopics = null;
+
+  function validate() {
+    const inspected = inspectTopics(input.value);
+    validTopics = inspected.errors.length ? null : inspected.topics;
+    create.disabled = !validTopics || !title.value.trim();
+    clear(result).append(h("p", { className: inspected.errors.length ? "error" : "success" },
+      inspected.errors.length ? inspected.errors.join(" / ") : `${inspected.topics.length}件、${inspected.size}バイト: 登録できます。`));
+    clear(preview);
+    for (const topic of inspected.topics.slice(0, 100)) {
+      if (!topic?.name) continue;
+      preview.append(h("article", { className: "topic-row" }, h("strong", {}, topic.name), h("span", {}, topic.desc ?? "")));
+    }
+  }
+
+  input.addEventListener("input", validate);
+  title.addEventListener("input", validate);
+  file.addEventListener("change", async () => {
+    const selected = file.files?.[0];
+    if (!selected) return;
+    input.value = await selected.text();
+    validate();
+  });
+
+  const sample = h("button", { type: "button", className: "secondary", onclick: async () => {
+    try {
+      input.value = await fetch("/samples/topics.sample.json").then((response) => {
+        if (!response.ok) throw new Error("サンプルを読み込めません。");
+        return response.text();
+      });
+      validate();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  } }, "サンプル30件を読み込む");
+
+  let pool = null;
+  const pick = h("button", { type: "button", className: "secondary", onclick: async () => {
+    try {
+      pool ??= await fetch("/samples/topics.pool.json").then((response) => {
+        if (!response.ok) throw new Error("お題プールを読み込めません。");
+        return response.json();
+      });
+      input.value = JSON.stringify(pickTopics(pool), null, 2);
+      pick.textContent = "再抽選";
+      validate();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  } }, "プールから30件を抽選");
+
+  const form = h("form", { onsubmit: async (event) => {
+    event.preventDefault();
+    if (!validTopics) return;
+    create.disabled = true;
+    try {
+      const roomId = await createRoom(db, user.uid, { title: title.value.trim(), topics: validTopics });
+      location.hash = `#/host/${roomId}`;
+    } catch (error) {
+      showToast(`ルームを作成できません: ${error.message}`, "error");
+      create.disabled = false;
+    }
+  } },
+  h("label", {}, "ルーム名", title),
+  h("label", {}, "お題JSON", input),
+  h("div", { className: "button-row" }, pick, file, sample),
+  result, create);
+
+  root.append(
+    h("div", { className: "hero" }, h("h1", {}, "Google Cloud ビンゴ"), h("p", {}, "お題を登録し、会場用のビンゴルームを作成します。")),
+    section("ルーム作成", form),
+    section("お題プレビュー", preview),
+    h("p", { className: "notice" }, "専用の管理者認証はありません。ルームを作成したブラウザの匿名UIDだけが、そのルームを操作できます。"),
+  );
+  return () => {};
+}
