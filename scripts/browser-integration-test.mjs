@@ -118,6 +118,8 @@ async function seedPlayers(roomId, topicIds, count = 20) {
   }));
 }
 
+await adminWrite("config/open", { note: stringValue("integration test") });
+
 const profile = await mkdtemp(join(tmpdir(), "gcp-bingo-integration-"));
 const port = 9231;
 const chrome = spawn(chromeBinary, [

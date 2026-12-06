@@ -60,11 +60,42 @@ test("rooms require authentication, allow get, and always deny list", async () =
   await assertFails(getDocs(collection(environment.authenticatedContext("player").firestore(), "rooms")));
 });
 
-test("authenticated users can create valid rooms only for their own UID", async () => {
+async function seedDocument(path, data = { note: "test" }) {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), data);
+  });
+}
+
+test("registered hosts can create valid rooms only for their own UID", async () => {
+  await seedDocument("admins/creator");
   const db = environment.authenticatedContext("creator").firestore();
   await assertSucceeds(setDoc(doc(db, "rooms/valid"), roomData("creator")));
   await assertFails(setDoc(doc(db, "rooms/wrong-host"), roomData("someone-else")));
   await assertFails(setDoc(doc(db, "rooms/few-topics"), roomData("creator", { topics: topics.slice(0, 23) })));
+});
+
+test("unregistered users cannot create rooms while access is restricted", async () => {
+  const db = environment.authenticatedContext("stranger").firestore();
+  await assertFails(setDoc(doc(db, "rooms/blocked"), roomData("stranger")));
+  await assertFails(setDoc(doc(environment.unauthenticatedContext().firestore(), "rooms/anon"), roomData("stranger")));
+});
+
+test("anyone signed in can create rooms while the open-access flag exists", async () => {
+  await seedDocument("config/open");
+  const db = environment.authenticatedContext("stranger").firestore();
+  await assertSucceeds(setDoc(doc(db, "rooms/open"), roomData("stranger")));
+  await assertFails(setDoc(doc(db, "rooms/wrong-host"), roomData("someone-else")));
+  await assertFails(setDoc(doc(environment.unauthenticatedContext().firestore(), "rooms/anon"), roomData("stranger")));
+});
+
+test("clients cannot read or write the allowlist or the open-access flag", async () => {
+  await seedDocument("admins/creator");
+  await seedDocument("config/open");
+  const db = environment.authenticatedContext("creator").firestore();
+  await assertFails(getDoc(doc(db, "admins/creator")));
+  await assertFails(setDoc(doc(db, "admins/self"), { note: "self" }));
+  await assertFails(getDoc(doc(db, "config/open")));
+  await assertFails(setDoc(doc(db, "config/open"), { note: "self" }));
 });
 
 test("only the host can update rooms and status cannot move backwards", async () => {
