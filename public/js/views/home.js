@@ -70,7 +70,10 @@ export function renderHome(root, { db, user }) {
       const roomId = await createRoom(db, user.uid, { title: title.value.trim(), topics: validTopics });
       location.hash = `#/host/${roomId}`;
     } catch (error) {
-      showToast(`ルームを作成できません: ${error.message}`, "error");
+      const message = error.code === "permission-denied"
+        ? "このブラウザはルーム作成が許可されていません。下のUIDを運営に伝えて登録してください。"
+        : `ルームを作成できません: ${error.message}`;
+      showToast(message, "error");
       create.disabled = false;
     }
   } },
@@ -83,7 +86,8 @@ export function renderHome(root, { db, user }) {
     h("div", { className: "hero" }, h("h1", {}, "Google Cloud ビンゴ"), h("p", {}, "お題を登録し、会場用のビンゴルームを作成します。")),
     section("ルーム作成", form),
     section("お題プレビュー", preview),
-    h("p", { className: "notice" }, "専用の管理者認証はありません。ルームを作成したブラウザの匿名UIDだけが、そのルームを操作できます。"),
+    h("p", { className: "notice" }, "ルームを作成できるのは、運営が登録したブラウザだけです。作成したブラウザの匿名UIDだけが、そのルームを操作できます。サイトデータは消去しないでください。"),
+    h("p", { className: "notice" }, "このブラウザのUID: ", h("code", {}, user.uid)),
   );
   return () => {};
 }

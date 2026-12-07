@@ -5,6 +5,18 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOpenAccess() {
+      return exists(/databases/$(database)/documents/config/open);
+    }
+
+    function canCreateRoom() {
+      return signedIn() && (isOpenAccess() || isAdmin());
+    }
+
     function room(roomId) {
       return get(/databases/$(database)/documents/rooms/$(roomId)).data;
     }
@@ -84,10 +96,18 @@ service cloud.firestore {
         && request.resource.data.result.entries is list;
     }
 
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+
+    match /config/{name} {
+      allow read, write: if false;
+    }
+
     match /rooms/{roomId} {
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn() && validRoomCreate();
+      allow create: if canCreateRoom() && validRoomCreate();
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid && validRoomUpdate();
       allow delete: if false;
 
