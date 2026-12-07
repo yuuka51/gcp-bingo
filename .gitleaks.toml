@@ -1,0 +1,28 @@
+title = "gcp-bingo secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gcp-service-account-json"
+description = "Google Cloud service account JSON"
+regex = '''"type"\s*:\s*"service_account"'''
+keywords = ["service_account"]
+
+[[rules]]
+id = "gcp-private-key-field"
+description = "Private key field in JSON"
+regex = '''"private_key"\s*:\s*"-----BEGIN [A-Z ]*PRIVATE KEY-----'''
+keywords = ["private_key"]
+
+[[rules]]
+id = "firebase-cli-token"
+description = "Firebase CLI token assignment"
+regex = '''(?i)FIREBASE_TOKEN\s*[:=]\s*["']?[A-Za-z0-9_\-\.]{20,}'''
+keywords = ["FIREBASE_TOKEN"]
+
+[[rules]]
+id = "google-application-credentials"
+description = "Google application credentials path assignment"
+regex = '''GOOGLE_APPLICATION_CREDENTIALS\s*=\s*[^\s]+'''
+keywords = ["GOOGLE_APPLICATION_CREDENTIALS"]

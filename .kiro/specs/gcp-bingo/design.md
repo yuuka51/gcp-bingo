@@ -96,7 +96,7 @@ firestore.rules  firestore.indexes.json  firebase.json
 
 お題プールの更新とアイコンの取得は手動とし、定期的な自動取得は設けない。自動取得にはCIへのデプロイ権限が要り、取得元の構造変更で誤データが出るリスクもあるためである(R1-12)。
 
-専用の管理者認証は設けないため、匿名認証できる利用者は誰でもルームを作成できる。作成後の更新は `hostUid` と一致する作成者だけに Rules で制限する。不要な作成も Firestore のクォータを消費するため、README に制約を明記し、本番 URL は運営に必要な範囲で共有する。ただし、URLの共有範囲はアクセス制御としては扱わない(R2-11、R2-12)。
+ルーム作成は許可リストで制限する。Rules は `admins/{uid}` の存在を `exists()` で確認し、登録済みの匿名UIDだけに作成を許可する。`config/open` が存在する間は許可リストを無視する。いずれのコレクションも、クライアントからの読み書きは拒否する。コンソールで `config/open` を作成・削除するだけで切り替えられ、Rules の再デプロイは要らない。作成後の更新は `hostUid` と一致する作成者だけに Rules で制限する。未登録のブラウザには、トップ画面でUIDを表示する。URLの共有範囲や `noindex` はアクセス制御としては扱わない(R2-11、R2-12)。
 
 ### 5.2 ホスト画面(`views/host.js`)
 
@@ -205,7 +205,7 @@ const LINES = [
 2. `marked` に `i` を足した配列から `newCount = countLines(...)` を計算する。
 3. 分岐する。
    - `newCount === 0` または2列目以降: `updateDoc(players/{uid}, { marked: arrayUnion(i), bingoCount: newCount })` の **1回** で済ませる(R7-13、R8-8)。
-   - 初めて1列揃った(`bingoAt` が未設定かつ `newCount >= 1`): `writeBatch` で `players` の更新(`marked`、`bingoCount`、`bingoAt: serverTimestamp()`)と、`events/{uid}` の作成(`type`, `uid`, `playerName`, `at: serverTimestamp()`)を **同時に** 書く。片方だけが残ることを防ぐ(R8-2)。
+   - 初めて1列揃った(`bingoAt` が未設定かつ `newCount >= 1`): トランザクションで最新の `players` を再取得し、`players` の更新(`marked`、`bingoCount`、`bingoAt: serverTimestamp()`)と、`events/{uid}` の作成(`type`, `uid`, `playerName`, `at: serverTimestamp()`)を **同時に** 書く。片方だけが残ることと、複数タブによる穴開けの上書きを防ぐ(R8-2)。
 4. 画面の演出と列数表示は、ローカルの計算結果で即時に更新する。
 
 `status` が `open` でない場合は、タップを無効にする(R7-8)。

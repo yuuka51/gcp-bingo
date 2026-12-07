@@ -1,0 +1,12 @@
+.git
+.cache
+.DS_Store
+**/.DS_Store
+node_modules
+tests/node_modules
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebaserc
+public/firebase-config.js
+local-docs

@@ -1,0 +1,18 @@
+services:
+  emulator:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    command:
+      - tests/node_modules/.bin/firebase
+      - emulators:start
+      - --project
+      - demo-gcp-bingo
+      - --only
+      - auth,firestore,hosting
+    init: true
+    ports:
+      - "4000:4000"
+      - "5001:5000"
+      - "8080:8080"
+      - "9099:9099"

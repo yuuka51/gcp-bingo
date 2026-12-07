@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOpenAccess() {
+      return exists(/databases/$(database)/documents/config/open);
+    }
+
+    function canCreateRoom() {
+      return signedIn() && (isOpenAccess() || isAdmin());
+    }
+
+    function room(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function isHost(roomId) {
+      return signedIn() && room(roomId).hostUid == request.auth.uid;
+    }
+
+    function isOpen(roomId) {
+      return room(roomId).status == 'open';
+    }
+
+    function playerAfter(roomId, uid) {
+      return getAfter(/databases/$(database)/documents/rooms/$(roomId)/players/$(uid)).data;
+    }
+
+    function validTopicCount(data) {
+      return data.topics is list && data.topics.size() >= 24 && data.topics.size() <= 100;
+    }
+
+    function validPrizes(prizes) {
+      return prizes is map
+        && prizes.keys().hasOnly(['double', 'single'])
+        && prizes.double is int && prizes.double >= 0
+        && prizes.single is int && prizes.single >= 0
+        && prizes.double + prizes.single >= 20;
+    }
+
+    function validSchedule(schedule) {
+      return schedule is map
+        && schedule.keys().hasOnly(['startedAt', 'introMin', 'drawMin', 'rankingMin', 'bufferMin'])
+        && (schedule.startedAt == null || schedule.startedAt is timestamp)
+        && schedule.introMin is int && schedule.introMin >= 0
+        && schedule.drawMin is int && schedule.drawMin >= 1
+        && schedule.rankingMin is int && schedule.rankingMin >= 1
+        && schedule.bufferMin is int && schedule.bufferMin >= 0;
+    }
+
+    function validRoomCreate() {
+      return request.resource.data.keys().hasOnly([
+          'hostUid', 'title', 'status', 'topics', 'drawn', 'createdAt',
+          'schedule', 'prizes', 'result'
+        ])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.status == 'open'
+        && validTopicCount(request.resource.data)
+        && request.resource.data.drawn == []
+        && request.resource.data.createdAt is timestamp
+        && validSchedule(request.resource.data.schedule)
+        && validPrizes(request.resource.data.prizes)
+        && request.resource.data.result == {'entries': []};
+    }
+
+    function validStatusTransition() {
+      return request.resource.data.status == resource.data.status
+        || (resource.data.status == 'open' && request.resource.data.status in ['ranking', 'closed'])
+        || (resource.data.status == 'ranking' && request.resource.data.status == 'closed');
+    }
+
+    function validRoomUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'drawn', 'schedule', 'rankingStartedAt', 'prizes', 'result'
+        ])
+        && resource.data.status != 'closed'
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.topics == resource.data.topics
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validStatusTransition()
+        && validSchedule(request.resource.data.schedule)
+        && validPrizes(request.resource.data.prizes)
+        && request.resource.data.drawn is list
+        && request.resource.data.drawn.size() <= request.resource.data.topics.size()
+        && request.resource.data.result is map
+        && request.resource.data.result.entries is list;
+    }
+
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+
+    match /config/{name} {
+      allow read, write: if false;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if canCreateRoom() && validRoomCreate();
+      allow update: if signedIn() && resource.data.hostUid == request.auth.uid && validRoomUpdate();
+      allow delete: if false;
+
+      match /players/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isHost(roomId));
+        allow list: if isHost(roomId);
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && isOpen(roomId)
+          && request.resource.data.keys().hasOnly(['name', 'card', 'marked', 'joinedAt', 'bingoCount'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 20
+          && request.resource.data.card is list
+          && request.resource.data.card.size() == 25
+          && request.resource.data.card.toSet().size() == 25
+          && request.resource.data.card[12] == 'FREE'
+          && request.resource.data.marked == []
+          && request.resource.data.joinedAt is timestamp
+          && request.resource.data.bingoCount == 0;
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && isOpen(roomId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marked', 'bingoCount', 'bingoAt'])
+          && request.resource.data.name == resource.data.name
+          && request.resource.data.card == resource.data.card
+          && request.resource.data.joinedAt == resource.data.joinedAt
+          && request.resource.data.marked is list
+          && request.resource.data.marked.size() <= 24
+          && request.resource.data.bingoCount is int
+          && request.resource.data.bingoCount >= 0
+          && (!request.resource.data.keys().hasAny(['bingoAt']) || request.resource.data.bingoAt is timestamp);
+        allow delete: if false;
+      }
+
+      match /events/{uid} {
+        allow get, list: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && isOpen(roomId)
+          && request.resource.data.keys().hasOnly(['type', 'uid', 'playerName', 'at'])
+          && request.resource.data.type == 'bingo'
+          && request.resource.data.uid == uid
+          && request.resource.data.playerName is string
+          && request.resource.data.playerName.size() >= 1
+          && request.resource.data.playerName.size() <= 20
+          && request.resource.data.at is timestamp
+          && playerAfter(roomId, uid).name == request.resource.data.playerName
+          && playerAfter(roomId, uid).bingoCount >= 1;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
