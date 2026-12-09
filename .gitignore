@@ -17,6 +17,7 @@ application_default_credentials.json
 # Dependencies and generated files
 node_modules/
 tests/node_modules/
+__pycache__/
 coverage/
 .cache/
 .worktrees/
@@ -26,6 +27,7 @@ coverage/
 # Official Google Cloud icons are downloaded or generated locally
 *.zip
 generated/gcp-icons/
+generated/.gcp-icons.*/
 public/icons/*
 !public/icons/placeholder.svg
 !public/icons/README.md

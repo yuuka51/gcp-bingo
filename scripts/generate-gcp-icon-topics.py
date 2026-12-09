@@ -6,13 +6,18 @@ import json
 import re
 import shutil
 import stat
+import tempfile
 import unicodedata
+import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
 MAX_ENTRY_SIZE = 10 * 1024 * 1024
 MAX_TOTAL_SIZE = 100 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".svg", ".png"}
+OUTPUT_MARKER = ".gcp-icon-generator-output"
+REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUTPUT = REPOSITORY_ROOT / "generated/gcp-icons"
 
 
 def slugify(name):
@@ -65,16 +70,7 @@ def read_archive(zip_path, source, records, unsupported):
             if extension in record["files"]:
                 unsupported.append({"source": source, "archivePath": info.filename, "reason": f"{extension.upper()} が重複しています"})
                 continue
-            record["files"][extension] = (archive, info)
-
-        # ZipFile must remain open while bytes are copied, so materialize them here.
-        for record in records.values():
-            if record["source"] != source:
-                continue
-            for extension, value in list(record["files"].items()):
-                if isinstance(value, tuple):
-                    _, info = value
-                    record["files"][extension] = archive.read(info)
+            record["files"][extension] = archive.read(info)
 
 
 def write_json(path, value):
@@ -82,25 +78,38 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--category-zip", type=Path, default=Path.home() / "Downloads/category-icons.zip")
-    parser.add_argument("--core-zip", type=Path, default=Path.home() / "Downloads/core-products-icons.zip")
-    parser.add_argument("--output", type=Path, default=Path("generated/gcp-icons"))
-    args = parser.parse_args()
+def is_generated_output(output):
+    if (output / OUTPUT_MARKER).is_file():
+        return True
+    legacy_entries = {"icons", "icon-names.json", "topics.json", "unsupported-names.json"}
+    return (
+        {path.name for path in output.iterdir()} == legacy_entries
+        and (output / "icons").is_dir()
+        and all((output / name).is_file() for name in legacy_entries - {"icons"})
+    )
 
-    for path in (args.category_zip, args.core_zip):
-        if not path.is_file():
-            parser.error(f"ZIPが見つかりません: {path}")
 
-    output = args.output.resolve()
+def validate_output_path(output, zip_paths):
+    output = output.resolve()
+    cwd = Path.cwd().resolve()
+    home = Path.home().resolve()
+    filesystem_root = Path(output.anchor)
+    if output in {filesystem_root, home, cwd} or output in cwd.parents:
+        raise ValueError(f"危険な出力先は指定できません: {output}")
+    if output.is_relative_to(REPOSITORY_ROOT) and output != DEFAULT_OUTPUT:
+        raise ValueError(f"リポジトリ内の出力先は {DEFAULT_OUTPUT} のみ指定できます: {output}")
+    for zip_path in zip_paths:
+        if zip_path.resolve().is_relative_to(output):
+            raise ValueError(f"入力ZIPを含むディレクトリは出力先にできません: {output}")
     if output.exists():
-        shutil.rmtree(output)
-    records = {}
-    unsupported = []
-    read_archive(args.category_zip, "category", records, unsupported)
-    read_archive(args.core_zip, "core-product", records, unsupported)
+        if not output.is_dir():
+            raise ValueError(f"出力先がディレクトリではありません: {output}")
+        if not is_generated_output(output):
+            raise ValueError(f"生成済みと確認できない既存ディレクトリは置換できません: {output}")
+    return output
 
+
+def build_output(output, records, unsupported):
     inventory = []
     topics = []
     icons_dir = output / "icons"
@@ -116,6 +125,59 @@ def main():
     write_json(output / "icon-names.json", inventory)
     write_json(output / "topics.json", topics)
     write_json(output / "unsupported-names.json", unsupported)
+    (output / OUTPUT_MARKER).write_text("このディレクトリは generate-gcp-icon-topics.py が生成しました。\n", encoding="utf-8")
+    return inventory
+
+
+def replace_output(output, records, unsupported):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}.tmp-", dir=output.parent))
+    backup = None
+    try:
+        inventory = build_output(temporary, records, unsupported)
+        if output.exists():
+            backup = output.with_name(f".{output.name}.backup-{uuid.uuid4().hex}")
+            output.rename(backup)
+        try:
+            temporary.rename(output)
+        except Exception:
+            if backup is not None:
+                backup.rename(output)
+            raise
+        if backup is not None:
+            shutil.rmtree(backup)
+        return inventory
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+
+
+def generate(category_zip, core_zip, output):
+    zip_paths = (category_zip.resolve(), core_zip.resolve())
+    for path in zip_paths:
+        if not path.is_file():
+            raise ValueError(f"ZIPが見つかりません: {path}")
+    output = validate_output_path(output, zip_paths)
+
+    records = {}
+    unsupported = []
+    read_archive(zip_paths[0], "category", records, unsupported)
+    read_archive(zip_paths[1], "core-product", records, unsupported)
+    inventory = replace_output(output, records, unsupported)
+    return output, inventory, unsupported
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--category-zip", type=Path, default=Path.home() / "Downloads/category-icons.zip")
+    parser.add_argument("--core-zip", type=Path, default=Path.home() / "Downloads/core-products-icons.zip")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+
+    try:
+        output, inventory, unsupported = generate(args.category_zip, args.core_zip, args.output)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        parser.error(str(error))
     print(f"{len(inventory)}件を生成、未対応{len(unsupported)}件: {output}")
 
 
