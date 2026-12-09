@@ -19,6 +19,7 @@ node_modules/
 tests/node_modules/
 coverage/
 .cache/
+.worktrees/
 .DS_Store
 **/.DS_Store
 
