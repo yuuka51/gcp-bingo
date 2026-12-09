@@ -2,15 +2,27 @@
 
 Google Cloudの公式アイコンはリポジトリへコミットしません。本番を準備する担当者が、[Google Cloud Architecture Center](https://cloud.google.com/architecture/icons)から公式アイコン一式を取得し、利用条件を確認したうえで `public/icons/` に配置します。
 
-## 手順
+## ZIPから一覧とビンゴ用JSONを生成する
+
+公式ページからダウンロードした `category-icons.zip` と `core-products-icons.zip` を `~/Downloads/` に置き、リポジトリのルートで次を実行します。
+
+```sh
+python3 scripts/generate-gcp-icon-topics.py
+```
+
+`generated/gcp-icons/` に、展開したSVG/PNG、`icon-names.json`、`topics.json`、`unsupported-names.json` が生成されます。別の場所にあるZIPや出力先を使う場合は `--category-zip`、`--core-zip`、`--output` で指定できます。処理は出力先を作り直すため再実行できます。
+
+生成後は `topics.json` をビンゴのお題として利用できます。必要なSVGは `generated/gcp-icons/icons/` から `public/icons/` へコピーします。未対応になったファイルと理由は `unsupported-names.json` で確認します。
+
+元ZIP、`generated/gcp-icons/`、`public/icons/` の公式アイコンは `.gitignore` の対象です。`placeholder.svg` とこのディレクトリのREADMEだけを追跡します。
+
+## 手動配置
 
 1. 公式ページからアイコン一式を取得する。
 2. SVGを次の対応表のファイル名へ変更する。
 3. `public/icons/` へ配置する。
 4. `public/samples/topics.sample.json` を読み込み、全30件が表示されることを確認する。
 5. 見つからないアイコンは `placeholder.svg` のまま運用できる。
-
-`public/icons/` は `.gitignore` の対象で、`placeholder.svg` とこのディレクトリのREADMEだけを追跡します。
 
 ## `iconKey` とファイル名
 
