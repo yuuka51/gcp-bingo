@@ -45,7 +45,7 @@ export function buildRanking({ drawn, players, prizes, tieOrder = [] }) {
   const winners = [
     ...doubleWinners.map((entry) => ({ ...entry, category: "double" })),
     ...singleWinners.map((entry) => ({ ...entry, category: "single" })),
-  ].sort((a, b) => a.rank - b.rank).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  ].sort((a, b) => a.rank - b.rank);
   const winnerIds = new Set(winners.map(({ uid }) => uid));
   const tieGroups = [];
   for (let start = 0; start < ordered.length;) {

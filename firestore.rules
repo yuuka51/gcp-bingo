@@ -33,16 +33,20 @@ service cloud.firestore {
       return getAfter(/databases/$(database)/documents/rooms/$(roomId)/players/$(uid)).data;
     }
 
-    function validBingoProgress() {
+    function validBingoProgress(roomId, uid) {
       let hadBingoAt = resource.data.keys().hasAny(['bingoAt']);
       let hasBingoAt = request.resource.data.keys().hasAny(['bingoAt']);
+      let eventPath = /databases/$(database)/documents/rooms/$(roomId)/events/$(uid);
       return request.resource.data.bingoCount >= resource.data.bingoCount
         && (
           (request.resource.data.bingoCount == 0 && !hasBingoAt)
           || (request.resource.data.bingoCount >= 1
             && hasBingoAt
             && ((hadBingoAt && request.resource.data.bingoAt == resource.data.bingoAt)
-              || (!hadBingoAt && request.resource.data.bingoAt == request.time)))
+              || (!hadBingoAt
+                && request.resource.data.bingoAt == request.time
+                && !exists(eventPath)
+                && existsAfter(eventPath))))
         );
     }
 
@@ -154,7 +158,7 @@ service cloud.firestore {
           && request.resource.data.marked.toSet().hasAll(resource.data.marked)
           && request.resource.data.bingoCount is int
           && request.resource.data.bingoCount >= 0
-          && validBingoProgress();
+          && validBingoProgress(roomId, uid);
         allow delete: if false;
       }
 

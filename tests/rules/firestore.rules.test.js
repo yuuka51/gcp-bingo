@@ -140,6 +140,15 @@ test("players can create and update only their own document while room is open",
   await assertFails(getDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/players/player")));
 });
 
+test("first bingo rejects a player update without its event", async () => {
+  await seedRoom({ drawn: ["t0"] });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [], joinedAt: Timestamp.now(), bingoCount: 0 });
+  });
+  const db = environment.authenticatedContext("player").firestore();
+  await assertFails(updateDoc(doc(db, "rooms/room1/players/player"), { marked: [0], bingoCount: 1, bingoAt: serverTimestamp() }));
+});
+
 test("first bingo atomically updates the player and creates one event", async () => {
   await seedRoom({ drawn: ["t0", "t1", "t2", "t3", "t4"] });
   await environment.withSecurityRulesDisabled(async (context) => {

@@ -55,14 +55,14 @@ test("requires tie resolution when a later same-time group crosses a category pr
   assert.deepEqual(new Set(result.tieGroups[0].uids), new Set(["double4", "double5"]));
 });
 
-test("keeps announced ranks contiguous when a prize category is full", () => {
+test("keeps overall ranks when a prize category is full", () => {
   const players = [
     { uid: "single1", name: "S1", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(1) },
     { uid: "single2", name: "S2", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(2) },
     { uid: "double3", name: "D", card: card(), marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoAt: at(3) },
   ];
   const result = buildRanking({ drawn, players, prizes: { double: 1, single: 1 } });
-  assert.deepEqual(result.winners.map(({ uid, rank }) => [uid, rank]), [["single1", 1], ["double3", 2]]);
+  assert.deepEqual(result.winners.map(({ uid, rank }) => [uid, rank]), [["single1", 1], ["double3", 3]]);
 });
 
 test("announces winners from first place in overall ranking order", () => {
