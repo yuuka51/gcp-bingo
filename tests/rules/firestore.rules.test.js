@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectId = "demo-gcp-bingo";
@@ -72,6 +72,9 @@ test("registered hosts can create valid rooms only for their own UID", async () 
   await assertSucceeds(setDoc(doc(db, "rooms/valid"), roomData("creator")));
   await assertFails(setDoc(doc(db, "rooms/wrong-host"), roomData("someone-else")));
   await assertFails(setDoc(doc(db, "rooms/few-topics"), roomData("creator", { topics: topics.slice(0, 23) })));
+  await assertFails(setDoc(doc(db, "rooms/no-double-prize"), roomData("creator", { prizes: { double: 0, single: 1 } })));
+  await assertFails(setDoc(doc(db, "rooms/no-single-prize"), roomData("creator", { prizes: { double: 1, single: 0 } })));
+  await assertSucceeds(setDoc(doc(db, "rooms/minimum-prizes"), roomData("creator", { prizes: { double: 1, single: 1 } })));
 });
 
 test("unregistered users cannot create rooms while access is restricted", async () => {
@@ -131,6 +134,7 @@ test("players can create and update only their own document while room is open",
   await assertSucceeds(setDoc(doc(playerDb, "rooms/room1/players/player"), player));
   await assertFails(setDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/players/player2"), player));
   await assertSucceeds(updateDoc(doc(playerDb, "rooms/room1/players/player"), { marked: [0], bingoCount: 0 }));
+  await assertFails(updateDoc(doc(playerDb, "rooms/room1/players/player"), { marked: [0, 1, 2], bingoCount: 0 }));
   await assertFails(updateDoc(doc(playerDb, "rooms/room1/players/player"), { name: "Changed" }));
   await assertSucceeds(getDoc(doc(environment.authenticatedContext("host").firestore(), "rooms/room1/players/player")));
   await assertFails(getDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/players/player")));
@@ -142,23 +146,30 @@ test("first bingo atomically updates the player and creates one event", async ()
     await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3], joinedAt: Timestamp.now(), bingoCount: 0 });
   });
   const db = environment.authenticatedContext("player").firestore();
+  await assertFails(updateDoc(doc(db, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: Timestamp.fromMillis(1) }));
   const batch = writeBatch(db);
-  const at = Timestamp.now();
-  batch.update(doc(db, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: at });
-  batch.set(doc(db, "rooms/room1/events/player"), { type: "bingo", uid: "player", playerName: "Alice", at });
+  batch.update(doc(db, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: serverTimestamp() });
+  batch.set(doc(db, "rooms/room1/events/player"), { type: "bingo", uid: "player", playerName: "Alice", at: serverTimestamp() });
   await assertSucceeds(batch.commit());
 });
 
-test("events are one document per participant and cannot be changed", async () => {
-  await seedRoom();
+test("events are one document per participant, must accompany first bingo, and cannot be changed", async () => {
+  await seedRoom({ drawn: ["t0", "t1", "t2", "t3", "t4"] });
   await environment.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3, 4], joinedAt: Timestamp.now(), bingoCount: 1, bingoAt: Timestamp.now() });
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3], joinedAt: Timestamp.now(), bingoCount: 0 });
   });
   const playerDb = environment.authenticatedContext("player").firestore();
-  const event = { type: "bingo", uid: "player", playerName: "Alice", at: Timestamp.now() };
-  await assertSucceeds(setDoc(doc(playerDb, "rooms/room1/events/player"), event));
-  await assertFails(setDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/events/player2"), event));
-  await assertFails(updateDoc(doc(playerDb, "rooms/room1/events/player"), { playerName: "Changed" }));
+  const eventRef = doc(playerDb, "rooms/room1/events/player");
+  await assertFails(setDoc(eventRef, { type: "bingo", uid: "player", playerName: "Alice", at: serverTimestamp() }));
+
+  const batch = writeBatch(playerDb);
+  batch.update(doc(playerDb, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: serverTimestamp() });
+  batch.set(eventRef, { type: "bingo", uid: "player", playerName: "Alice", at: serverTimestamp() });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(setDoc(eventRef, { type: "bingo", uid: "player", playerName: "Alice", at: serverTimestamp() }));
+  await assertFails(updateDoc(eventRef, { playerName: "Changed" }));
+  await assertFails(setDoc(doc(environment.authenticatedContext("other").firestore(), "rooms/room1/events/player2"), { type: "bingo", uid: "player", playerName: "Alice", at: serverTimestamp() }));
   await assertSucceeds(getDocs(collection(environment.authenticatedContext("other").firestore(), "rooms/room1/events")));
 });
 

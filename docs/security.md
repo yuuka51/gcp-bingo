@@ -143,7 +143,13 @@ GitHub Actions
 - イベント後の保存期間と削除手順は、実装・運用タスクで確定する。
 - 調査ログへ名前、UID、カード内容を必要以上に出さない。
 
-## 10. 依存関係の監査
+## 10. 入力値とインジェクション対策
+
+参加者名はSQLへ渡しません。Firestoreの固定されたドキュメントパスに文字列フィールドとして保存し、検索条件やパスの組み立てには使いません。そのため、SQL形式の文字列を入力してもSQLインジェクションは発生しません。
+
+画面表示では `public/js/ui/dom.js` が `document.createTextNode` を使います。参加者名にHTMLのような文字列が含まれてもHTMLとして解釈されず、テキストとして表示されます。`innerHTML` へ参加者名を渡さない方針を維持します。
+
+## 11. 依存関係の監査
 
 テスト用依存は `tests/package-lock.json` で固定し、次を実行します。
 
@@ -152,9 +158,9 @@ cd tests
 npm audit --audit-level=high
 ```
 
-`@grpc/grpc-js` は修正版の `1.14.7` へoverrideしています。残るmoderate警告はFirebase CLIの推移依存で、アプリ本体へ配信されない開発・Emulator用コードです。互換性のある上流更新が公開された時点で追随し、highまたはcriticalが再発した場合はCI相当の検査を失敗として扱います。`npm audit fix --force` によるFirebase関連パッケージの大幅なダウングレードは行いません。
+`@grpc/grpc-js` は修正版の `1.14.7` へoverrideしています。Firebase SDKのテスト用依存に含まれる `websocket-driver` は修正版の `0.8.3` へ更新しています。残るmoderate警告はFirebase CLIの推移依存で、アプリ本体へ配信されない開発・Emulator用コードです。互換性のある上流更新が公開された時点で追随し、highまたはcriticalが再発した場合はCI相当の検査を失敗として扱います。`npm audit fix --force` によるFirebase関連パッケージの大幅なダウングレードは行いません。
 
-## 11. 実装時の確認項目
+## 12. 実装時の確認項目
 
 - [x] `.gitignore` に禁止ファイルを追加した
 - [x] `firebase-config.example.js` と `.firebaserc.example` はプレースホルダーだけである

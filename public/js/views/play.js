@@ -8,9 +8,21 @@ import { clear, h } from "../ui/dom.js";
 import { showToast } from "../ui/toast.js";
 
 function icon(topic) {
-  const image = h("img", { src: `/icons/${encodeURIComponent(topic?.iconKey ?? "")}.svg`, alt: "", loading: "lazy" });
+  const label = topic?.name ? `${topic.name}のアイコン` : "サービスアイコン";
+  const image = h("img", { src: `/icons/${encodeURIComponent(topic?.iconKey ?? "")}.svg`, alt: label, loading: "lazy" });
   image.addEventListener("error", () => { image.src = "/icons/placeholder.svg"; }, { once: true });
   return image;
+}
+
+function rulesView() {
+  return h("section", { className: "panel game-rules", ariaLabel: "ゲームルール" },
+    h("h2", {}, "ルール"),
+    h("ol", {},
+      h("li", {}, "抽選されたサービスのマスを、自分でタップして開けます。"),
+      h("li", {}, "タップしていないマスは、抽選済みでもビンゴ判定に入りません。"),
+      h("li", {}, "縦・横・斜めの1列が揃うとビンゴです。中央のFREEは最初から開いています。"),
+      h("li", {}, "順位は、ダブルビンゴかどうかに関係なく、最初にビンゴした時刻の先着順です。"),
+      h("li", {}, "ランキングは抽選終了後に1位から発表します。最後まで同じブラウザを使ってください。")));
 }
 
 export function renderPlay(root, { db, user, roomId }) {
@@ -89,7 +101,7 @@ export function renderPlay(root, { db, user, roomId }) {
   function rankingView() {
     const entries = room.result?.entries ?? [];
     if (!entries.length) return h("p", {}, "発表をお待ちください。");
-    return h("ol", { className: "ranking-list" }, ...entries.map((entry) => h("li", {}, h("strong", {}, `${entry.category === "double" ? "ダブル以上賞" : "ビンゴ賞"} ${entry.rank}位`), ` ${entry.name} (${entry.uid6})`)));
+    return h("ol", { className: "ranking-list" }, ...entries.map((entry) => h("li", { className: entry.rank === 1 ? "first-place" : "" }, h("strong", {}, `${entry.rank}位`), ` ${entry.name} (${entry.uid6})`, h("small", {}, entry.category === "double" ? " ダブルビンゴ以上賞" : " ビンゴ賞"))));
   }
 
   function draw() {
@@ -116,12 +128,12 @@ export function renderPlay(root, { db, user, roomId }) {
             if (checked.error) return showToast(checked.error, "warning");
             try { await joinRoom(db, room, user.uid, checked.name); } catch (error) { showToast(error.message, "error"); }
           }
-        }, h("label", {}, "ニックネーム", name), h("button", { type: "submit" }, "入室する"))));
+        }, h("label", {}, "ニックネーム", name), h("button", { type: "submit" }, "入室する"))), rulesView());
       return;
     }
     const state = room.status === "open" ? "抽選中" : room.status === "ranking" ? "結果発表中" : "終了";
     root.append(h("div", { className: "player-header" }, h("div", {}, h("strong", {}, player.name), h("small", {}, `識別コード ${user.uid.slice(0, 6)}`)), h("span", { className: "state" }, state)), tabs());
-    root.append(activeTab === "card" ? cardView() : activeTab === "drawn" ? drawnView() : rankingView());
+    root.append(activeTab === "card" ? cardView() : activeTab === "drawn" ? drawnView() : rankingView(), rulesView());
   }
 
   draw();

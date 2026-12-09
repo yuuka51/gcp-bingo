@@ -3,6 +3,12 @@ import { inspectTopics, pickTopics } from "../lib/topics.js";
 import { clear, h, section } from "../ui/dom.js";
 import { showToast } from "../ui/toast.js";
 
+function topicIcon(topic) {
+  const image = h("img", { src: `/icons/${encodeURIComponent(topic?.iconKey ?? "")}.svg`, alt: topic?.name ? `${topic.name}のアイコン` : "サービスアイコン", loading: "lazy" });
+  image.addEventListener("error", () => { image.src = "/icons/placeholder.svg"; }, { once: true });
+  return image;
+}
+
 export function renderHome(root, { db, user }) {
   clear(root);
   const title = h("input", { type: "text", maxlength: 80, value: "Google Cloud ビンゴ", required: true });
@@ -22,7 +28,7 @@ export function renderHome(root, { db, user }) {
     clear(preview);
     for (const topic of inspected.topics.slice(0, 100)) {
       if (!topic?.name) continue;
-      preview.append(h("article", { className: "topic-row" }, h("strong", {}, topic.name), h("span", {}, topic.desc ?? "")));
+      preview.append(h("article", { className: "topic-row" }, topicIcon(topic), h("div", {}, h("strong", {}, topic.name), h("p", {}, topic.desc ?? ""))));
     }
   }
 
