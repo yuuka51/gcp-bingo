@@ -15,6 +15,7 @@ RUN tests/node_modules/.bin/firebase setup:emulators:firestore
 COPY firebase.json firestore.rules firestore.indexes.json ./
 COPY public ./public
 COPY docs ./docs
+COPY scripts ./scripts
 COPY tests ./tests
 
 CMD ["npm", "--prefix", "tests", "run", "test:all"]
