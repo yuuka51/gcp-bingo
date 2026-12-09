@@ -31,3 +31,7 @@ generated/.gcp-icons.*/
 public/icons/*
 !public/icons/placeholder.svg
 !public/icons/README.md
+# Local tooling and Firebase CLI cache
+.agents/
+.workflow/
+.firebase/
