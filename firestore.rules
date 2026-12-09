@@ -33,6 +33,23 @@ service cloud.firestore {
       return getAfter(/databases/$(database)/documents/rooms/$(roomId)/players/$(uid)).data;
     }
 
+    function validBingoProgress(roomId, uid) {
+      let hadBingoAt = resource.data.keys().hasAny(['bingoAt']);
+      let hasBingoAt = request.resource.data.keys().hasAny(['bingoAt']);
+      let eventPath = /databases/$(database)/documents/rooms/$(roomId)/events/$(uid);
+      return request.resource.data.bingoCount >= resource.data.bingoCount
+        && (
+          (request.resource.data.bingoCount == 0 && !hasBingoAt)
+          || (request.resource.data.bingoCount >= 1
+            && hasBingoAt
+            && ((hadBingoAt && request.resource.data.bingoAt == resource.data.bingoAt)
+              || (!hadBingoAt
+                && request.resource.data.bingoAt == request.time
+                && !exists(eventPath)
+                && existsAfter(eventPath))))
+        );
+    }
+
     function validTopicCount(data) {
       return data.topics is list && data.topics.size() >= 24 && data.topics.size() <= 100;
     }
@@ -40,9 +57,8 @@ service cloud.firestore {
     function validPrizes(prizes) {
       return prizes is map
         && prizes.keys().hasOnly(['double', 'single'])
-        && prizes.double is int && prizes.double >= 0
-        && prizes.single is int && prizes.single >= 0
-        && prizes.double + prizes.single >= 20;
+        && prizes.double is int && prizes.double >= 1
+        && prizes.single is int && prizes.single >= 1;
     }
 
     function validSchedule(schedule) {
@@ -137,9 +153,12 @@ service cloud.firestore {
           && request.resource.data.joinedAt == resource.data.joinedAt
           && request.resource.data.marked is list
           && request.resource.data.marked.size() <= 24
+          && request.resource.data.marked.size() <= resource.data.marked.size() + 1
+          && request.resource.data.marked.toSet().size() == request.resource.data.marked.size()
+          && request.resource.data.marked.toSet().hasAll(resource.data.marked)
           && request.resource.data.bingoCount is int
           && request.resource.data.bingoCount >= 0
-          && (!request.resource.data.keys().hasAny(['bingoAt']) || request.resource.data.bingoAt is timestamp);
+          && validBingoProgress(roomId, uid);
         allow delete: if false;
       }
 
@@ -155,8 +174,10 @@ service cloud.firestore {
           && request.resource.data.playerName.size() >= 1
           && request.resource.data.playerName.size() <= 20
           && request.resource.data.at is timestamp
+          && request.resource.data.at == request.time
           && playerAfter(roomId, uid).name == request.resource.data.playerName
-          && playerAfter(roomId, uid).bingoCount >= 1;
+          && playerAfter(roomId, uid).bingoCount >= 1
+          && playerAfter(roomId, uid).bingoAt == request.time;
         allow update, delete: if false;
       }
     }

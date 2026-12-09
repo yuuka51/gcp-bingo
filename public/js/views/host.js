@@ -11,7 +11,7 @@ import { qrView } from "../ui/qr.js";
 import { showToast } from "../ui/toast.js";
 
 function topicIcon(topic) {
-  const image = h("img", { src: `/icons/${encodeURIComponent(topic?.iconKey ?? "")}.svg`, alt: "" });
+  const image = h("img", { src: `/icons/${encodeURIComponent(topic?.iconKey ?? "")}.svg`, alt: topic?.name ? `${topic.name}のアイコン` : "サービスアイコン" });
   image.addEventListener("error", () => { image.src = "/icons/placeholder.svg"; }, { once: true });
   return image;
 }
@@ -19,8 +19,11 @@ function topicIcon(topic) {
 function leaderboard(entries) {
   const container = h("section", { className: "leaderboard" }, h("h1", {}, "ランキング発表"));
   if (!entries.length) container.append(h("p", {}, "最初の発表をお待ちください"));
-  entries.forEach((entry, index) => container.append(h("article", { className: index === entries.length - 1 ? "latest" : "" },
-    h("span", { className: "rank" }, `${entry.rank}位`), h("strong", {}, entry.name), h("span", {}, entry.category === "double" ? "ダブルビンゴ以上賞" : "ビンゴ賞"), h("small", {}, entry.uid6))));
+  entries.forEach((entry, index) => {
+    const classes = [index === entries.length - 1 ? "latest" : "", entry.rank === 1 ? "first-place" : ""].filter(Boolean).join(" ");
+    container.append(h("article", { className: classes },
+      h("span", { className: "rank" }, `${entry.rank}位`), h("strong", {}, entry.name), h("span", {}, entry.category === "double" ? "ダブルビンゴ以上賞" : "ビンゴ賞"), h("small", {}, entry.uid6)));
+  });
   return container;
 }
 
@@ -67,8 +70,8 @@ export function renderHost(root, { db, user, roomId }) {
     const drawMin = h("input", { type: "number", min: 1, value: schedule.drawMin });
     const ranking = h("input", { type: "number", min: 1, value: schedule.rankingMin });
     const buffer = h("input", { type: "number", min: 0, value: schedule.bufferMin });
-    const double = h("input", { type: "number", min: 0, value: room.prizes.double });
-    const single = h("input", { type: "number", min: 0, value: room.prizes.single });
+    const double = h("input", { type: "number", min: 1, step: 1, value: room.prizes.double });
+    const single = h("input", { type: "number", min: 1, step: 1, value: room.prizes.single });
     const start = h("button", {
       type: "button", onclick: async () => {
         const values = { double: Number(double.value), single: Number(single.value) };
@@ -167,7 +170,7 @@ export function renderHost(root, { db, user, roomId }) {
 
     const ties = h("div");
     for (const group of outcome.tieGroups) {
-      const rows = h("div", { className: "tie-group" }, h("h3", {}, `じゃんけん: ${group.count}列・${group.reach}回目`));
+      const rows = h("div", { className: "tie-group" }, h("h3", {}, `同時刻のためじゃんけん: ${formatTime(group.at)}`));
       group.uids.forEach((uid, index) => {
         const entry = outcome.ordered.find((item) => item.uid === uid);
         rows.append(h("div", { className: "tie-row" }, h("span", {}, `${entry.name} (${entry.uid6})`),
@@ -210,7 +213,7 @@ export function renderHost(root, { db, user, roomId }) {
         try { await closeRoom(db, roomId); } catch (error) { showToast(error.message, "error"); }
       }
     }, "ルームを終了");
-    const rankingList = h("ol", { className: "ranking-list" }, ...outcome.winners.map((entry) => h("li", {}, `${entry.category === "double" ? "ダブル以上賞" : "ビンゴ賞"} ${entry.rank}位: ${entry.name} (${entry.uid6}) — ${entry.count}列 / ${entry.reach}回目`)));
+    const rankingList = h("ol", { className: "ranking-list" }, ...outcome.winners.map((entry) => h("li", { className: entry.rank === 1 ? "first-place" : "" }, `${entry.rank}位: ${entry.name} (${entry.uid6}) — ${entry.category === "double" ? "ダブル以上賞" : "ビンゴ賞"} / 初回ビンゴ ${formatTime(entry.bingoAt)} / 現在${entry.count}列`)));
     return h("div", {}, section("集計結果", rankingList), outcome.tieGroups.length ? section(`同順位の解消（未解消${unresolved.length}組）`, ties) : null,
       h("div", { className: "button-row center" }, announce, fullscreen, close), board);
   }
