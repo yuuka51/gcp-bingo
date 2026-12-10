@@ -1,0 +1,170 @@
+{
+  "alloydb": {
+    "zip": "core",
+    "name": "AlloyDB"
+  },
+  "app-engine": {
+    "zip": "legacy",
+    "name": "app_engine"
+  },
+  "artifact-registry": {
+    "zip": "legacy",
+    "name": "artifact_registry"
+  },
+  "bigquery": {
+    "zip": "core",
+    "name": "BigQuery"
+  },
+  "bigtable": {
+    "zip": "legacy",
+    "name": "bigtable"
+  },
+  "cloud-armor": {
+    "zip": "legacy",
+    "name": "cloud_armor"
+  },
+  "cloud-build": {
+    "zip": "legacy",
+    "name": "cloud_build"
+  },
+  "cloud-cdn": {
+    "zip": "legacy",
+    "name": "cloud_cdn"
+  },
+  "cloud-deploy": {
+    "zip": "legacy",
+    "name": "cloud_deploy"
+  },
+  "cloud-dns": {
+    "zip": "legacy",
+    "name": "cloud_dns"
+  },
+  "cloud-functions": {
+    "zip": "legacy",
+    "name": "cloud_functions"
+  },
+  "cloud-kms": {
+    "zip": "legacy",
+    "name": "key_management_service"
+  },
+  "cloud-load-balancing": {
+    "zip": "legacy",
+    "name": "cloud_load_balancing"
+  },
+  "cloud-logging": {
+    "zip": "legacy",
+    "name": "cloud_logging"
+  },
+  "cloud-monitoring": {
+    "zip": "legacy",
+    "name": "cloud_monitoring"
+  },
+  "cloud-run": {
+    "zip": "core",
+    "name": "Cloud Run"
+  },
+  "cloud-scheduler": {
+    "zip": "legacy",
+    "name": "cloud_scheduler"
+  },
+  "cloud-sql": {
+    "zip": "core",
+    "name": "Cloud SQL"
+  },
+  "cloud-storage": {
+    "zip": "core",
+    "name": "Cloud Storage"
+  },
+  "cloud-tasks": {
+    "zip": "legacy",
+    "name": "cloud_tasks"
+  },
+  "cloud-trace": {
+    "zip": "legacy",
+    "name": "trace"
+  },
+  "composer": {
+    "zip": "legacy",
+    "name": "cloud_composer"
+  },
+  "compute-engine": {
+    "zip": "core",
+    "name": "Compute Engine"
+  },
+  "dataflow": {
+    "zip": "legacy",
+    "name": "dataflow"
+  },
+  "dataproc": {
+    "zip": "legacy",
+    "name": "dataproc"
+  },
+  "document-ai": {
+    "zip": "legacy",
+    "name": "document_ai"
+  },
+  "eventarc": {
+    "zip": "legacy",
+    "name": "eventarc"
+  },
+  "filestore": {
+    "zip": "legacy",
+    "name": "filestore"
+  },
+  "firestore": {
+    "zip": "legacy",
+    "name": "firestore"
+  },
+  "gke": {
+    "zip": "core",
+    "name": "GKE"
+  },
+  "iam": {
+    "zip": "legacy",
+    "name": "identity_and_access_management"
+  },
+  "looker": {
+    "zip": "core",
+    "name": "Looker"
+  },
+  "memorystore": {
+    "zip": "legacy",
+    "name": "memorystore"
+  },
+  "pubsub": {
+    "zip": "legacy",
+    "name": "pubsub"
+  },
+  "secret-manager": {
+    "zip": "legacy",
+    "name": "secret_manager"
+  },
+  "spanner": {
+    "zip": "core",
+    "name": "Cloud Spanner"
+  },
+  "speech-to-text": {
+    "zip": "legacy",
+    "name": "speech-to-text"
+  },
+  "translation": {
+    "zip": "legacy",
+    "name": "cloud_translation_api"
+  },
+  "vertex-ai": {
+    "zip": "core",
+    "name": "Vertex AI"
+  },
+  "vision-ai": {
+    "zip": "legacy",
+    "name": "cloud_vision_api"
+  },
+  "vpc": {
+    "zip": "legacy",
+    "name": "virtual_private_cloud"
+  },
+  "workflows": {
+    "zip": "legacy",
+    "name": "workflows"
+  }
+}

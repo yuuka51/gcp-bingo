@@ -7,7 +7,7 @@
 - 公開リポジトリには、長期間有効な認証情報を置かない。
 - `.gitignore`、ローカルフック、CI、GitHub Push Protectionを重ねて使う。
 - ローカルフックは補助とし、GitHub Actionsのsecret scanを必須の最終チェックとする。
-- 将来CIデプロイを追加する場合も、サービスアカウント鍵は使わず、GitHub ActionsのOIDCとGoogle Cloud Workload Identity Federationを使う。
+- CIデプロイでは、サービスアカウント鍵は使わず、GitHub ActionsのOIDCとGoogle Cloud Workload Identity Federationを使う。
 - 秘密情報がリモートへ出た場合は、履歴の修正より先に、その認証情報を無効化・ローテーションする。
 
 ## 2. コミットしてはいけないもの
@@ -107,9 +107,9 @@ Gitleaksのバージョンは `8.30.1` に固定し、`scripts/install-gitleaks.
 - 許可には、なぜ秘密情報ではないかをコメントとして残す。
 - 広範囲な正規表現やリポジトリ全体の除外は作らない。
 
-## 7. 将来のCIデプロイ
+## 7. CIデプロイ
 
-今回はGitHub Actionsによる自動デプロイを作りません。将来追加する場合は次の構成にします。
+`main` へのpushでGitHub Actionsが自動デプロイします。構成は次のとおりです。設定手順は [`deploy.md`](deploy.md) を参照してください。
 
 ```text
 GitHub Actions
@@ -122,6 +122,8 @@ GitHub Actions
 - サービスアカウントJSONをGitHub Secretsへ登録しない。
 - デプロイ専用サービスアカウントには必要最小限の権限だけを付与する。
 - GitHubのEnvironment保護と、デプロイ対象ブランチの制限を使う。
+- Workload Identity Providerの属性条件で、このリポジトリの `main` ブランチかつ `production` Environmentのジョブだけを受け付ける。
+- Firebase Web設定はGitHub Environment Variablesから生成する。公開情報なのでSecretsには置かない。
 
 ## 8. 秘密情報をpushした場合
 

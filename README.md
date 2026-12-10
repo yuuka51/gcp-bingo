@@ -109,6 +109,10 @@ Gitleaks 8.30.1をチェックサム検証後に取得して実行します。
 
 サンプルの説明文は、本番前に内容担当者が確認してください。
 
+## 自動デプロイ
+
+`main` へのpushで、テストとsecret scanの成功後にGitHub ActionsがFirebase Hosting、Firestore Rules、Indexesをデプロイします。認証はGitHub OIDCとWorkload Identity Federationを使い、サービスアカウント鍵やFirebase CLIトークンは使いません。公式アイコンは、デプロイのたびに公式ページで公開されているZIPから取得します(`scripts/fetch-gcp-icons.py`)。初回設定と運用は [`docs/deploy.md`](docs/deploy.md) を参照してください。
+
 ## 手動デプロイ
 
 本番前に、Rulesテスト、secret scan、実機リハーサルを完了してください。
@@ -118,7 +122,7 @@ tests/node_modules/.bin/firebase login
 tests/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes,hosting
 ```
 
-GitHub Actionsによる自動デプロイは行いません。サービスアカウントJSONやFirebase CLIトークンをリポジトリやGitHub Secretsへ保存しないでください。
+サービスアカウントJSONやFirebase CLIトークンをリポジトリやGitHub Secretsへ保存しないでください。
 
 ## 運用上の注意
 
