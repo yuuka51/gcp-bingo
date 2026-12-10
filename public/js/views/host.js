@@ -3,7 +3,7 @@ import {
   announceResult, closeRoom, drawTopic, finishDrawing, saveRoomSettings,
   startRoom, subscribeRoom,
 } from "../data/rooms.js";
-import { announcementQueue, buildRanking } from "../lib/ranking.js";
+import { announcementQueue, buildRanking, CATEGORY_LABELS } from "../lib/ranking.js";
 import { validatePrizes } from "../lib/prizes.js";
 import { calculateTimekeeper, formatDuration } from "../lib/timekeeper.js";
 import { clear, formatTime, h, section } from "../ui/dom.js";
@@ -19,11 +19,19 @@ function topicIcon(topic) {
 function leaderboard(entries) {
   const container = h("section", { className: "leaderboard" }, h("h1", {}, "ランキング発表"));
   if (!entries.length) container.append(h("p", {}, "最初の発表をお待ちください"));
-  entries.forEach((entry, index) => {
-    const classes = [index === entries.length - 1 ? "latest" : "", entry.rank === 1 ? "first-place" : ""].filter(Boolean).join(" ");
-    container.append(h("article", { className: classes },
-      h("span", { className: "rank" }, `${entry.rank}位`), h("strong", {}, entry.name), h("span", {}, entry.category === "double" ? "ダブルビンゴ以上賞" : "ビンゴ賞"), h("small", {}, entry.uid6)));
-  });
+  const latest = entries.at(-1);
+  // 発表済みの賞だけを、ダブルビンゴ以上賞を上にして賞ごとに1位から並べる
+  for (const category of ["double", "single"]) {
+    const items = entries.filter((entry) => entry.category === category).sort((a, b) => a.rank - b.rank);
+    if (!items.length) continue;
+    const group = h("div", { className: `leaderboard-group ${category}` }, h("h2", {}, CATEGORY_LABELS[category]));
+    for (const entry of items) {
+      const classes = [entry === latest ? "latest" : "", entry.rank === 1 ? "first-place" : ""].filter(Boolean).join(" ");
+      group.append(h("article", { className: classes },
+        h("span", { className: "rank" }, `${entry.rank}位`), h("strong", {}, entry.name), h("small", {}, entry.uid6)));
+    }
+    container.append(group);
+  }
   return container;
 }
 
@@ -105,8 +113,11 @@ export function renderHost(root, { db, user, roomId }) {
   function progress() {
     const topicMap = new Map(room.topics.map((topic) => [topic.id, topic]));
     const latest = topicMap.get(room.drawn.at(-1));
-    const result = h("section", { className: "draw-result panel" }, latest ? topicIcon(latest) : null,
-      h("div", {}, h("small", {}, `${room.drawn.length}回目`), h("h1", {}, latest?.name ?? "抽選を始めてください"), h("p", {}, latest?.desc ?? "")));
+    const result = latest ? h("section", { className: "draw-result panel" }, topicIcon(latest),
+      h("div", {}, h("small", {}, `${room.drawn.length}回目`), h("h1", {}, latest.name), h("p", {}, latest.desc ?? ""))) : null;
+    // 途中参加者のために、最新の抽選結果と参加用QRを画面上部に並べて常に見えるようにする
+    const stage = h("div", { className: `stage${latest ? "" : " qr-only"}` }, result,
+      h("section", { className: "panel stage-qr" }, h("h2", {}, "参加はこちら"), qrView(`${location.origin}/#/play/${roomId}`, { size: 200 })));
     const drawButton = h("button", {
       type: "button", disabled: room.drawn.length >= room.topics.length, onclick: async () => {
         drawButton.disabled = true;
@@ -147,7 +158,7 @@ export function renderHost(root, { db, user, roomId }) {
       const topic = topicMap.get(id);
       return h("article", { className: "drawn-item" }, topicIcon(topic), h("div", {}, h("strong", {}, `${room.drawn.length - reverseIndex}. ${topic?.name ?? id}`), h("p", {}, topic?.desc ?? "")));
     }));
-    return h("div", {}, timekeeperView(), result, suggestion, h("div", { className: "button-row center" }, drawButton, talkButton, talkDisplay, finish), section("抽選済み", history), playerLists(), section("参加用QR", qrView(`${location.origin}/#/play/${roomId}`)));
+    return h("div", {}, stage, h("div", { className: "button-row center" }, drawButton, talkButton, talkDisplay, finish), suggestion, timekeeperView(), section("抽選済み", history), playerLists());
   }
 
   function ranking() {
@@ -170,7 +181,7 @@ export function renderHost(root, { db, user, roomId }) {
 
     const ties = h("div");
     for (const group of outcome.tieGroups) {
-      const rows = h("div", { className: "tie-group" }, h("h3", {}, `同時刻のためじゃんけん: ${formatTime(group.at)}`));
+      const rows = h("div", { className: "tie-group" }, h("h3", {}, `${CATEGORY_LABELS[group.category]} 同時刻のためじゃんけん: ${formatTime(group.at)}`));
       group.uids.forEach((uid, index) => {
         const entry = outcome.ordered.find((item) => item.uid === uid);
         rows.append(h("div", { className: "tie-row" }, h("span", {}, `${entry.name} (${entry.uid6})`),
@@ -213,9 +224,14 @@ export function renderHost(root, { db, user, roomId }) {
         try { await closeRoom(db, roomId); } catch (error) { showToast(error.message, "error"); }
       }
     }, "ルームを終了");
-    const rankingList = h("ol", { className: "ranking-list" }, ...outcome.winners.map((entry) => h("li", { className: entry.rank === 1 ? "first-place" : "" }, `${entry.rank}位: ${entry.name} (${entry.uid6}) — ${entry.category === "double" ? "ダブル以上賞" : "ビンゴ賞"} / 初回ビンゴ ${formatTime(entry.bingoAt)} / 現在${entry.count}列`)));
-    return h("div", {}, section("集計結果", rankingList), outcome.tieGroups.length ? section(`同順位の解消（未解消${unresolved.length}組）`, ties) : null,
-      h("div", { className: "button-row center" }, announce, fullscreen, close), board);
+    const rankingList = (category, entries) => h("div", {}, h("h3", {}, CATEGORY_LABELS[category]),
+      entries.length ? h("ol", { className: "ranking-list" }, ...entries.map((entry) => h("li", {},
+        `${entry.rank}位: ${entry.name} (${entry.uid6}) — ${category === "double" ? `2列目 ${formatTime(entry.doubleAt)}` : `初回ビンゴ ${formatTime(entry.bingoAt)}`} / 現在${entry.count}列`))) : h("p", {}, "該当者なし"));
+    // 発表前に結果が見えないよう、集計結果はリーダーボードの下に畳んでおく
+    const summary = h("details", { className: "panel ranking-summary" }, h("summary", {}, "集計結果を表示（発表前のネタバレ注意）"),
+      rankingList("single", outcome.singleWinners), rankingList("double", outcome.doubleWinners));
+    return h("div", {}, h("div", { className: "button-row center" }, announce, fullscreen, close), board,
+      outcome.tieGroups.length ? section(`同順位の解消（未解消${unresolved.length}組）`, ties) : null, summary);
   }
 
   function draw() {

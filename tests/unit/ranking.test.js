@@ -11,65 +11,75 @@ function card() {
 
 const drawn = Array.from({ length: 25 }, (_, index) => `t${index}`);
 const at = (seconds) => ({ seconds, nanoseconds: 0 });
+const ONE_LINE = [0, 1, 2, 3, 4];
+const TWO_LINES = [0, 1, 2, 3, 4, 5, 10, 15, 20];
 
-test("ranks every verified bingo by first bingo time regardless of line count", () => {
-  const players = [
-    { uid: "bbbbbb2", name: "B", card: card(), marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: at(10) },
-    { uid: "aaaaaa1", name: "A", card: card(), marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoCount: 2, bingoAt: at(20) },
-    { uid: "cccccc3", name: "C", card: card(), marked: [0, 1, 2, 3], bingoCount: 99, bingoAt: at(5) },
-  ];
+const single = (uid, bingoSeconds) => ({ uid, name: uid, card: card(), marked: ONE_LINE, bingoCount: 1, bingoAt: at(bingoSeconds) });
+const double = (uid, bingoSeconds, doubleSeconds) => ({ uid, name: uid, card: card(), marked: TWO_LINES, bingoCount: 2, bingoAt: at(bingoSeconds), doubleAt: at(doubleSeconds) });
+const pick = (entries) => entries.map(({ uid, rank }) => [uid, rank]);
+
+test("ranks the two prize categories separately", () => {
+  const players = [single("s1", 10), double("d1", 20, 30), single("s2", 15), single("bad", 5)];
+  players[3].marked = [0, 1, 2, 3];
+  players[3].bingoCount = 99;
   const result = buildRanking({ drawn, players, prizes: { double: 1, single: 2 } });
-  assert.deepEqual(result.ordered.map(({ uid, rank }) => [uid, rank]), [["bbbbbb2", 1], ["aaaaaa1", 2]]);
-  assert.deepEqual(result.winners.map(({ uid, category, rank }) => [uid, category, rank]), [
-    ["bbbbbb2", "single", 1],
-    ["aaaaaa1", "double", 2],
-  ]);
+  assert.deepEqual(pick(result.doubleWinners), [["d1", 1]]);
+  assert.deepEqual(pick(result.singleWinners), [["s1", 1], ["s2", 2]]);
+  assert.ok(result.winners.every(({ category }) => ["double", "single"].includes(category)));
+});
+
+test("orders double winners by the time their second line was completed", () => {
+  const players = [double("early-first", 10, 50), double("late-first", 20, 30)];
+  const result = buildRanking({ drawn, players, prizes: { double: 2, single: 1 } });
+  assert.deepEqual(pick(result.doubleWinners), [["late-first", 1], ["early-first", 2]]);
+});
+
+test("falls back to the first bingo time when doubleAt is missing", () => {
+  const legacy = double("legacy", 5, 0);
+  delete legacy.doubleAt;
+  const result = buildRanking({ drawn, players: [double("new", 1, 10), legacy], prizes: { double: 2, single: 1 } });
+  assert.deepEqual(pick(result.doubleWinners), [["legacy", 1], ["new", 2]]);
+});
+
+test("moves double winners beyond the double prize count into the single category", () => {
+  const players = [double("d1", 30, 40), double("d2", 5, 50), single("s1", 10)];
+  const result = buildRanking({ drawn, players, prizes: { double: 1, single: 2 } });
+  assert.deepEqual(pick(result.doubleWinners), [["d1", 1]]);
+  assert.deepEqual(pick(result.singleWinners), [["d2", 1], ["s1", 2]]);
 });
 
 test("does not rank a stored bingo unless its cells were tapped and drawn", () => {
   const result = buildRanking({
     drawn: ["t0", "t1", "t2", "t3"],
-    players: [{ uid: "aaaaaa1", name: "A", card: card(), marked: [0, 1, 2, 3, 4], bingoCount: 1, bingoAt: at(1) }],
+    players: [single("aaaaaa1", 1)],
     prizes: { double: 1, single: 1 },
   });
   assert.equal(result.ordered.length, 0);
+  assert.equal(result.winners.length, 0);
 });
 
-test("detects equal first-bingo times and applies the host tie order", () => {
-  const players = ["aaaaaa1", "bbbbbb2"].map((uid) => ({ uid, name: uid, card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(10) }));
+test("detects equal times per category and applies the host tie order", () => {
+  const players = [single("aaaaaa1", 10), single("bbbbbb2", 10)];
   const initial = buildRanking({ drawn, players, prizes: { double: 1, single: 1 } });
-  assert.equal(initial.tieGroups.length, 1);
+  assert.deepEqual(initial.tieGroups.map(({ category, uids }) => [category, uids]), [["single", ["aaaaaa1", "bbbbbb2"]]]);
   const reordered = buildRanking({ drawn, players, prizes: { double: 1, single: 1 }, tieOrder: ["bbbbbb2", "aaaaaa1"] });
-  assert.equal(reordered.ordered[0].uid, "bbbbbb2");
+  assert.equal(reordered.singleWinners[0].uid, "bbbbbb2");
 });
 
-test("requires tie resolution when a later same-time group crosses a category prize boundary", () => {
-  const players = [
-    { uid: "single1", name: "S1", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(1) },
-    { uid: "single2", name: "S2", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(2) },
-    { uid: "single3", name: "S3", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(3) },
-    ...["double4", "double5"].map((uid) => ({ uid, name: uid, card: card(), marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoAt: at(4) })),
-  ];
-  const result = buildRanking({ drawn, players, prizes: { double: 1, single: 1 } });
-  assert.equal(result.tieGroups.length, 1);
-  assert.deepEqual(new Set(result.tieGroups[0].uids), new Set(["double4", "double5"]));
+test("only asks for tie resolution when the group reaches a prize slot", () => {
+  const players = [single("s1", 1), single("s2", 2), single("s3", 3), single("s4", 3), double("d1", 1, 9), double("d2", 4, 9)];
+  const result = buildRanking({ drawn, players, prizes: { double: 1, single: 2 } });
+  // ダブル枠(1)にかかる d1/d2 は解消が必要。ビンゴ賞の3秒の組(s3/s4)は枠外なので不要
+  assert.deepEqual(result.tieGroups.map(({ category, uids }) => [category, new Set(uids)]), [["double", new Set(["d1", "d2"])]]);
 });
 
-test("keeps overall ranks when a prize category is full", () => {
-  const players = [
-    { uid: "single1", name: "S1", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(1) },
-    { uid: "single2", name: "S2", card: card(), marked: [0, 1, 2, 3, 4], bingoAt: at(2) },
-    { uid: "double3", name: "D", card: card(), marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoAt: at(3) },
-  ];
-  const result = buildRanking({ drawn, players, prizes: { double: 1, single: 1 } });
-  assert.deepEqual(result.winners.map(({ uid, rank }) => [uid, rank]), [["single1", 1], ["double3", 3]]);
-});
-
-test("announces winners from first place in overall ranking order", () => {
+test("announces the bingo prize from the lowest rank, then the double prize from the lowest rank", () => {
   const queue = announcementQueue([
-    { uid: "third", category: "double", rank: 3 },
-    { uid: "first", category: "single", rank: 1 },
-    { uid: "second", category: "single", rank: 2 },
+    { uid: "d1", category: "double", rank: 1 },
+    { uid: "s1", category: "single", rank: 1 },
+    { uid: "d2", category: "double", rank: 2 },
+    { uid: "s2", category: "single", rank: 2 },
+    { uid: "s3", category: "single", rank: 3 },
   ]);
-  assert.deepEqual(queue.map(({ uid }) => uid), ["first", "second", "third"]);
+  assert.deepEqual(queue.map(({ uid }) => uid), ["s3", "s2", "s1", "d2", "d1"]);
 });

@@ -1,5 +1,7 @@
 import { completedLines } from "./bingo.js";
 
+export const CATEGORY_LABELS = Object.freeze({ double: "ダブルビンゴ以上賞", single: "ビンゴ賞" });
+
 function timestampMillis(value) {
   if (typeof value?.toMillis === "function") return value.toMillis();
   if (Number.isFinite(value?.seconds)) return value.seconds * 1000 + (value.nanoseconds ?? 0) / 1_000_000;
@@ -13,6 +15,9 @@ function scorePlayer(player, drawn) {
   const count = completedLines(player.card, player.marked ?? [], drawn).length;
   const bingoAtMs = timestampMillis(player.bingoAt);
   if (count === 0 || bingoAtMs === null) return null;
+  // doubleAt がない旧データは、初回ビンゴの時刻で代用する
+  const doubleAt = count >= 2 ? (player.doubleAt ?? player.bingoAt) : null;
+  const doubleAtMs = count >= 2 ? (timestampMillis(player.doubleAt) ?? bingoAtMs) : null;
   return {
     uid: player.uid,
     uid6: player.uid.slice(0, 6),
@@ -20,13 +25,20 @@ function scorePlayer(player, drawn) {
     count,
     bingoAt: player.bingoAt,
     bingoAtMs,
+    doubleAt,
+    doubleAtMs,
   };
 }
 
-function applyTieOrder(entries, tieOrder) {
+const CATEGORY_TIME = {
+  double: { ms: "doubleAtMs", at: "doubleAt" },
+  single: { ms: "bingoAtMs", at: "bingoAt" },
+};
+
+function applyTieOrder(entries, tieOrder, timeKey) {
   const positions = new Map((tieOrder ?? []).map((uid, index) => [uid, index]));
   return [...entries].sort((a, b) => {
-    if (a.bingoAtMs !== b.bingoAtMs) return a.bingoAtMs - b.bingoAtMs;
+    if (a[timeKey] !== b[timeKey]) return a[timeKey] - b[timeKey];
     const aPosition = positions.get(a.uid);
     const bPosition = positions.get(b.uid);
     if (aPosition !== undefined || bPosition !== undefined) return (aPosition ?? Number.MAX_SAFE_INTEGER) - (bPosition ?? Number.MAX_SAFE_INTEGER);
@@ -34,36 +46,54 @@ function applyTieOrder(entries, tieOrder) {
   });
 }
 
-export function buildRanking({ drawn, players, prizes, tieOrder = [] }) {
-  const scored = players.map((player) => scorePlayer(player, drawn)).filter(Boolean);
-  const ordered = applyTieOrder(scored, tieOrder).map((entry, index) => ({ ...entry, rank: index + 1 }));
-
-  // 景品カテゴリは維持するが、どちらのカテゴリも総合順位は初回ビンゴの先着順とする。
-  const doubleWinners = ordered.filter((entry) => entry.count >= 2).slice(0, prizes.double);
-  const doubleIds = new Set(doubleWinners.map(({ uid }) => uid));
-  const singleWinners = ordered.filter(({ uid }) => !doubleIds.has(uid)).slice(0, prizes.single);
-  const winners = [
-    ...doubleWinners.map((entry) => ({ ...entry, category: "double" })),
-    ...singleWinners.map((entry) => ({ ...entry, category: "single" })),
-  ].sort((a, b) => a.rank - b.rank);
-  const winnerIds = new Set(winners.map(({ uid }) => uid));
-  const tieGroups = [];
+function findTieGroups(category, ordered, limit) {
+  const { ms, at } = CATEGORY_TIME[category];
+  const groups = [];
   for (let start = 0; start < ordered.length;) {
     let end = start + 1;
-    while (end < ordered.length && ordered[end].bingoAtMs === ordered[start].bingoAtMs) end += 1;
-    const tiedEntries = ordered.slice(start, end);
-    if (tiedEntries.length > 1 && tiedEntries.some(({ uid }) => winnerIds.has(uid))) {
-      tieGroups.push({
-        key: `bingoAt:${ordered[start].bingoAtMs}`,
-        uids: tiedEntries.map(({ uid }) => uid),
-        at: ordered[start].bingoAt,
+    while (end < ordered.length && ordered[end][ms] === ordered[start][ms]) end += 1;
+    // 賞の枠にかかる同時刻の組だけ、じゃんけんで解消する
+    if (end - start > 1 && start < limit) {
+      groups.push({
+        key: `${category}:${ordered[start][ms]}`,
+        category,
+        uids: ordered.slice(start, end).map(({ uid }) => uid),
+        at: ordered[start][at],
       });
     }
     start = end;
   }
-  return { ordered, winners, excluded: ordered.filter(({ uid }) => !winnerIds.has(uid)), tieGroups };
+  return groups;
 }
 
+// ダブルビンゴ以上賞とビンゴ賞は別枠で順位を付ける。
+// - ダブルビンゴ以上賞: 2列以上の人を、2列目が揃った時刻 (doubleAt) の先着順に並べる
+// - ビンゴ賞: ダブル以上賞に入らなかった人 (枠を超えたダブル達成者を含む) を、初回ビンゴ時刻 (bingoAt) の先着順に並べる
+export function buildRanking({ drawn, players, prizes, tieOrder = [] }) {
+  const scored = players.map((player) => scorePlayer(player, drawn)).filter(Boolean);
+  const doubleOrdered = applyTieOrder(scored.filter(({ count }) => count >= 2), tieOrder, "doubleAtMs");
+  const doubleWinners = doubleOrdered.slice(0, prizes.double).map((entry, index) => ({ ...entry, category: "double", rank: index + 1 }));
+  const doubleIds = new Set(doubleWinners.map(({ uid }) => uid));
+  const singleOrdered = applyTieOrder(scored.filter(({ uid }) => !doubleIds.has(uid)), tieOrder, "bingoAtMs");
+  const singleWinners = singleOrdered.slice(0, prizes.single).map((entry, index) => ({ ...entry, category: "single", rank: index + 1 }));
+  const winners = [...doubleWinners, ...singleWinners];
+  const winnerIds = new Set(winners.map(({ uid }) => uid));
+  const tieGroups = [
+    ...findTieGroups("double", doubleOrdered, prizes.double),
+    ...findTieGroups("single", singleOrdered, prizes.single),
+  ];
+  return {
+    ordered: applyTieOrder(scored, tieOrder, "bingoAtMs"),
+    doubleWinners,
+    singleWinners,
+    winners,
+    excluded: scored.filter(({ uid }) => !winnerIds.has(uid)),
+    tieGroups,
+  };
+}
+
+// ビンゴ賞を下位から1位まで発表し、最後にダブルビンゴ以上賞を下位から1位まで発表する
 export function announcementQueue(winners) {
-  return [...winners].sort((a, b) => a.rank - b.rank);
+  const byCategory = (category) => winners.filter((entry) => entry.category === category).sort((a, b) => b.rank - a.rank);
+  return [...byCategory("single"), ...byCategory("double")];
 }

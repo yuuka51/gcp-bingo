@@ -36,8 +36,17 @@ service cloud.firestore {
     function validBingoProgress(roomId, uid) {
       let hadBingoAt = resource.data.keys().hasAny(['bingoAt']);
       let hasBingoAt = request.resource.data.keys().hasAny(['bingoAt']);
+      let hadDoubleAt = resource.data.keys().hasAny(['doubleAt']);
+      let hasDoubleAt = request.resource.data.keys().hasAny(['doubleAt']);
       let eventPath = /databases/$(database)/documents/rooms/$(roomId)/events/$(uid);
       return request.resource.data.bingoCount >= resource.data.bingoCount
+        && (
+          (request.resource.data.bingoCount < 2 && !hasDoubleAt)
+          || (request.resource.data.bingoCount >= 2
+            && hasDoubleAt
+            && ((hadDoubleAt && request.resource.data.doubleAt == resource.data.doubleAt)
+              || (!hadDoubleAt && request.resource.data.doubleAt == request.time)))
+        )
         && (
           (request.resource.data.bingoCount == 0 && !hasBingoAt)
           || (request.resource.data.bingoCount >= 1
@@ -147,7 +156,7 @@ service cloud.firestore {
         allow update: if signedIn()
           && request.auth.uid == uid
           && isOpen(roomId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marked', 'bingoCount', 'bingoAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marked', 'bingoCount', 'bingoAt', 'doubleAt'])
           && request.resource.data.name == resource.data.name
           && request.resource.data.card == resource.data.card
           && request.resource.data.joinedAt == resource.data.joinedAt

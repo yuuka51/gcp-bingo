@@ -162,6 +162,31 @@ test("first bingo atomically updates the player and creates one event", async ()
   await assertSucceeds(batch.commit());
 });
 
+test("second line records doubleAt once with the server time", async () => {
+  const bingoAt = Timestamp.fromMillis(1_000);
+  await seedRoom({ drawn: topics.map(({ id }) => id) });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    // 1列目(0-4)が揃い済み。5,10,15 を開けた状態で 20 を開けると2列目(0,5,10,15,20)が揃う
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3, 4, 5, 10, 15], joinedAt: Timestamp.now(), bingoCount: 1, bingoAt });
+  });
+  const db = environment.authenticatedContext("player").firestore();
+  const ref = doc(db, "rooms/room1/players/player");
+  await assertFails(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoCount: 2 }));
+  await assertFails(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoCount: 2, doubleAt: Timestamp.fromMillis(1) }));
+  await assertSucceeds(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], bingoCount: 2, doubleAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20, 6], bingoCount: 2, doubleAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20, 6], bingoCount: 2 }));
+});
+
+test("doubleAt cannot be written before a second line", async () => {
+  await seedRoom({ drawn: topics.map(({ id }) => id) });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3, 4], joinedAt: Timestamp.now(), bingoCount: 1, bingoAt: Timestamp.fromMillis(1_000) });
+  });
+  const db = environment.authenticatedContext("player").firestore();
+  await assertFails(updateDoc(doc(db, "rooms/room1/players/player"), { marked: [0, 1, 2, 3, 4, 5], bingoCount: 1, doubleAt: serverTimestamp() }));
+});
+
 test("events are one document per participant, must accompany first bingo, and cannot be changed", async () => {
   await seedRoom({ drawn: ["t0", "t1", "t2", "t3", "t4"] });
   await environment.withSecurityRulesDisabled(async (context) => {
