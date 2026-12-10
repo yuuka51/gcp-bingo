@@ -33,7 +33,7 @@ PROJECT_ID=your-firebase-project-id
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 REPO=yuuka51/gcp-bingo
 POOL=github
-PROVIDER=gcp-bingo
+PROVIDER=github-actions  # "gcp-" で始まるIDはGoogle予約のため使えない
 SA=firebase-deployer
 
 gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT_ID"
