@@ -45,7 +45,8 @@ export async function markCell(db, room, player, index) {
     if (!changed) return { changed: false, bingoCount };
     const update = { marked, bingoCount };
     // ダブルビンゴ以上賞は2列目が揃った時刻の先着順なので、初めて2列以上になった時刻を残す
-    if (bingoCount >= 2 && !current.doubleAt) update.doubleAt = serverTimestamp();
+    // 本変更前から2列以上だった参加者には書かず、集計時に初回ビンゴ時刻で代用する
+    if (bingoCount >= 2 && (current.bingoCount ?? 0) < 2 && !current.doubleAt) update.doubleAt = serverTimestamp();
     if (firstBingo) {
       update.bingoAt = serverTimestamp();
       transaction.set(doc(db, "rooms", room.id, "events", player.uid), {

@@ -55,7 +55,8 @@ function findTieGroups(category, ordered, limit) {
     // 賞の枠にかかる同時刻の組だけ、じゃんけんで解消する
     if (end - start > 1 && start < limit) {
       groups.push({
-        key: `${category}:${ordered[start][ms]}`,
+        // ダブル側の並べ替えでビンゴ賞の組の顔ぶれが変わることがあるため、参加者の集合もキーに含める
+        key: `${category}:${ordered[start][ms]}:${ordered.slice(start, end).map(({ uid }) => uid).sort().join(",")}`,
         category,
         uids: ordered.slice(start, end).map(({ uid }) => uid),
         at: ordered[start][at],

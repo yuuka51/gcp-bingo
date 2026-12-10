@@ -66,6 +66,16 @@ test("detects equal times per category and applies the host tie order", () => {
   assert.equal(reordered.singleWinners[0].uid, "bbbbbb2");
 });
 
+test("changes the single tie key when the double tie order changes its members", () => {
+  // d1/d2 はダブル枠(1)を争い、負けた方が s1 と同じ 5秒でビンゴ賞の組になる
+  const players = [double("d1", 5, 9), double("d2", 5, 9), single("s1", 5)];
+  const prizes = { double: 1, single: 2 };
+  const first = buildRanking({ drawn, players, prizes, tieOrder: ["d1", "d2", "s1"] });
+  const swapped = buildRanking({ drawn, players, prizes, tieOrder: ["d2", "d1", "s1"] });
+  const singleKey = (result) => result.tieGroups.find(({ category }) => category === "single").key;
+  assert.notEqual(singleKey(first), singleKey(swapped));
+});
+
 test("only asks for tie resolution when the group reaches a prize slot", () => {
   const players = [single("s1", 1), single("s2", 2), single("s3", 3), single("s4", 3), double("d1", 1, 9), double("d2", 4, 9)];
   const result = buildRanking({ drawn, players, prizes: { double: 1, single: 2 } });

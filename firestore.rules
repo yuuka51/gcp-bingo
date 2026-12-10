@@ -42,10 +42,12 @@ service cloud.firestore {
       return request.resource.data.bingoCount >= resource.data.bingoCount
         && (
           (request.resource.data.bingoCount < 2 && !hasDoubleAt)
-          || (request.resource.data.bingoCount >= 2
-            && hasDoubleAt
-            && ((hadDoubleAt && request.resource.data.doubleAt == resource.data.doubleAt)
-              || (!hadDoubleAt && request.resource.data.doubleAt == request.time)))
+          || (hadDoubleAt && request.resource.data.doubleAt == resource.data.doubleAt)
+          // 2列未満から2列以上になった時だけ、サーバー時刻で書ける
+          || (!hadDoubleAt && resource.data.bingoCount < 2 && request.resource.data.bingoCount >= 2
+            && hasDoubleAt && request.resource.data.doubleAt == request.time)
+          // doubleAt 導入前から2列以上だった参加者は、書かないまま続けられる
+          || (!hadDoubleAt && resource.data.bingoCount >= 2 && !hasDoubleAt)
         )
         && (
           (request.resource.data.bingoCount == 0 && !hasBingoAt)

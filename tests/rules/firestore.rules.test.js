@@ -178,6 +178,16 @@ test("second line records doubleAt once with the server time", async () => {
   await assertSucceeds(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20, 6], bingoCount: 2 }));
 });
 
+test("players who already had two lines before doubleAt existed can keep playing without it", async () => {
+  await seedRoom({ drawn: topics.map(({ id }) => id) });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "rooms/room1/players/player"), { name: "Alice", card, marked: [0, 1, 2, 3, 4, 5, 10, 15, 20], joinedAt: Timestamp.now(), bingoCount: 2, bingoAt: Timestamp.fromMillis(1_000) });
+  });
+  const ref = doc(environment.authenticatedContext("player").firestore(), "rooms/room1/players/player");
+  await assertFails(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20, 6], bingoCount: 2, doubleAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { marked: [0, 1, 2, 3, 4, 5, 10, 15, 20, 6], bingoCount: 2 }));
+});
+
 test("doubleAt cannot be written before a second line", async () => {
   await seedRoom({ drawn: topics.map(({ id }) => id) });
   await environment.withSecurityRulesDisabled(async (context) => {
