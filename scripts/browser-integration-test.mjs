@@ -113,6 +113,7 @@ async function seedPlayers(roomId, topicIds, count = 20) {
       marked: arrayValue(marked.map(integerValue)),
       joinedAt: { timestampValue: timestamp },
       bingoAt: { timestampValue: timestamp },
+      doubleAt: { timestampValue: timestamp },
       bingoCount: integerValue(12),
     });
   }));
@@ -164,7 +165,12 @@ try {
   await host.waitFor(`[...document.querySelectorAll('button')].some((button) => button.textContent === '集計')`, "ranking aggregation action");
   await host.evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent === '集計').click()`);
   await host.waitFor(`document.body.innerText.includes('集計結果')`, "ranking screen");
-  await host.evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('じゃんけん結果を確定')).click()`);
+  // ダブルビンゴ以上賞とビンゴ賞(枠あふれ分)の両方に同時刻の組ができるため、未確定の組をすべて確定する
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const clicked = await host.evaluate(`(() => { const button = [...document.querySelectorAll('button')].find((item) => item.textContent === 'じゃんけん結果を確定'); button?.click(); return Boolean(button); })()`);
+    if (!clicked) break;
+    await delay(200);
+  }
   await host.waitFor(`[...document.querySelectorAll('button')].some((button) => button.textContent.startsWith('次を発表') && !button.disabled)`, "resolved tie");
 
   for (let published = 0; published < 20; published += 1) {

@@ -2,6 +2,7 @@ import { subscribeBingoEvents } from "../data/events.js";
 import { joinRoom, markCell, subscribePlayer } from "../data/players.js";
 import { subscribeRoom } from "../data/rooms.js";
 import { countBingos, FREE } from "../lib/bingo.js";
+import { CATEGORY_LABELS } from "../lib/ranking.js";
 import { validateName } from "../lib/names.js";
 import { launchConfetti } from "../ui/confetti.js";
 import { clear, h } from "../ui/dom.js";
@@ -21,8 +22,8 @@ function rulesView() {
       h("li", {}, "抽選されたサービスのマスを、自分でタップして開けます。"),
       h("li", {}, "タップしていないマスは、抽選済みでもビンゴ判定に入りません。"),
       h("li", {}, "縦・横・斜めの1列が揃うとビンゴです。中央のFREEは最初から開いています。"),
-      h("li", {}, "順位は、ダブルビンゴかどうかに関係なく、最初にビンゴした時刻の先着順です。"),
-      h("li", {}, "ランキングは抽選終了後に1位から発表します。最後まで同じブラウザを使ってください。")));
+      h("li", {}, "賞は「ビンゴ賞」と「ダブルビンゴ以上賞」の別枠です。ビンゴ賞は最初の1列、ダブルビンゴ以上賞は2列目が揃った時刻の先着順です。"),
+      h("li", {}, "ランキングは抽選終了後に、ビンゴ賞、ダブルビンゴ以上賞の順に発表します。最後まで同じブラウザを使ってください。")));
 }
 
 export function renderPlay(root, { db, user, roomId }) {
@@ -101,7 +102,12 @@ export function renderPlay(root, { db, user, roomId }) {
   function rankingView() {
     const entries = room.result?.entries ?? [];
     if (!entries.length) return h("p", {}, "発表をお待ちください。");
-    return h("ol", { className: "ranking-list" }, ...entries.map((entry) => h("li", { className: entry.rank === 1 ? "first-place" : "" }, h("strong", {}, `${entry.rank}位`), ` ${entry.name} (${entry.uid6})`, h("small", {}, entry.category === "double" ? " ダブルビンゴ以上賞" : " ビンゴ賞"))));
+    return h("div", {}, ...["double", "single"].map((category) => {
+      const items = entries.filter((entry) => entry.category === category).sort((a, b) => a.rank - b.rank);
+      if (!items.length) return null;
+      return h("section", { className: "ranking-category" }, h("h3", {}, CATEGORY_LABELS[category]),
+        h("ol", { className: "ranking-list" }, ...items.map((entry) => h("li", { className: entry.rank === 1 ? "first-place" : "" }, h("strong", {}, `${entry.rank}位`), ` ${entry.name} (${entry.uid6})`))));
+    }));
   }
 
   function draw() {

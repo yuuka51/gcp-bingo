@@ -162,6 +162,7 @@ firestore.rules  firestore.indexes.json  firebase.json
 | `marked` | array of number | 開けたマスの番号。**12(FREE)は含めない**。FREE は常に開いているとして扱う |
 | `joinedAt` | timestamp | サーバー時刻 |
 | `bingoAt` | timestamp | 初めて1列揃った時刻(任意) |
+| `doubleAt` | timestamp | 初めて2列以上になった時刻(任意) |
 | `bingoCount` | number | 揃っている列数(任意) |
 
 ### 6.3 `rooms/{roomId}/events/{uid}`
@@ -266,17 +267,14 @@ await runTransaction(db, async (tx) => {
 
 ### 7.9 ランキング集計(`lib/ranking.js`)
 
-入力は `drawn`、`players`(`uid`, `name`, `card`, `marked`, `bingoAt`)、`prizes`。出力は、総合順位つきの並びと同時刻の組。
+入力は `drawn`、`players`(`uid`, `name`, `card`, `marked`, `bingoAt`, `doubleAt`)、`prizes`。出力は、カテゴリ別の順位と同時刻の組。
 
 1. **有効な列**: 各列について、全マスが「FREE」または「`marked` に含まれ、かつ `drawn` に含まれる」なら有効とする。抽選されただけでタップしていないマスは無効。
 2. **対象者**: 有効な列が1列以上ある参加者だけを対象にする。保存済みの `bingoCount` は信用せず、`card` と `marked` から再計算する。
-3. **整列**: 初回ビンゴ時に `serverTimestamp()` で保存した `bingoAt` の昇順。列数は順番に影響しない。
-4. **総合順位**: 整列後の先頭を1位として連番を付ける。
-5. **同順位候補**: `bingoAt` が同じ参加者を1組にする。
-6. **カテゴリへの割り当て**:
-   1. 総合順位の上から、再計算した列数が2以上の人を `prizes.double` 人までダブルビンゴ以上賞に入れる。
-   2. ダブルビンゴ以上賞に入らなかった参加者を、総合順位の順のまま `prizes.single` 人までビンゴ賞に入れる。
-   3. 残りは賞外。
+3. **ダブルビンゴ以上賞**: 再計算した列数が2以上の人を、初めて2列以上になった時に `serverTimestamp()` で保存した `doubleAt` の昇順に並べ、`prizes.double` 人まで1位から連番を付ける。`doubleAt` がない旧データは `bingoAt` で代用する。
+4. **ビンゴ賞**: ダブルビンゴ以上賞に入らなかった参加者(枠を超えたダブル達成者を含む)を `bingoAt` の昇順に並べ、`prizes.single` 人まで1位から連番を付ける。
+5. **同順位候補**: カテゴリごとに、基準の時刻(`doubleAt` または `bingoAt`)が同じ参加者を1組にする。
+6. 残りは賞外。
 
 同順位の解消が必要なのは、**賞の対象範囲(ダブル賞とビンゴ賞の人数)にかかる組だけ** とする。賞外の組は、じゃんけんしなくてよい。
 
@@ -285,7 +283,7 @@ await runTransaction(db, async (tx) => {
 - ホスト画面は、`ranking` になった時点の全員の `players`(購読済み)から集計する。追加の読み取りはない。
 - じゃんけんの結果は、ホストの上下ボタンで組の中の順番を入れ替えて決める。入れ替えた順は、ホスト端末の `localStorage`(キー `gcpbingo:tie:<roomId>`)に保存する。Firestore には書かない。ホストがリロードしても、じゃんけんをやり直さなくてよい。
 - 解消が必要な組が残っている間は、「次を発表」を無効にする(R16-4)。
-- 発表の順は、総合1位から順位順とする(R17-2)。
+- 発表の順は、ビンゴ賞の最下位から1位まで、続いてダブルビンゴ以上賞の最下位から1位までとする(R17-2)。
 - 「次を発表」で、次の1人を `updateDoc(room, { 'result.entries': arrayUnion(entry) })` で書く(R17-3)。`entry` は `{rank, category, uid6, name}`。同じ内容を2回送っても `arrayUnion` が重複を除く。
 - 発表済みの件数は `result.entries.length` から分かるので、ホストがリロードしても、続きから発表できる。`ranking` 中は `players` が更新されないので、再計算しても結果は変わらない。
 - 未発表の順位は、Firestore に書かない(R17-4)。
@@ -339,7 +337,7 @@ service cloud.firestore {
           && request.resource.data.card.size() == 25;
         allow update: if signedIn() && request.auth.uid == uid && isOpen(roomId)
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['marked', 'bingoCount', 'bingoAt']);
+               .hasOnly(['marked', 'bingoCount', 'bingoAt', 'doubleAt']);
         allow delete: if false;
       }
 
@@ -358,7 +356,7 @@ service cloud.firestore {
 ```
 
 - `allow list` を `rooms` で禁止し、`get` だけ許可する(R10-1)。
-- `players` の更新は `marked`、`bingoCount`、`bingoAt` のキーだけに限る。`name` と `card` を書き換えて、カードを作り直すことを防ぐ(R6-8)。これは要件の「作成・更新は本人のみ」を、同じ方向で厳しくしたもの。
+- `players` の更新は `marked`、`bingoCount`、`bingoAt`、`doubleAt` のキーだけに限る。`name` と `card` を書き換えて、カードを作り直すことを防ぐ(R6-8)。これは要件の「作成・更新は本人のみ」を、同じ方向で厳しくしたもの。
 - `marked[]` の中身は検証しない(R10-12)。
 - `events` の ID を UID にしているので、同じ ID への2回目の `create` は、更新扱いになって拒否される(R10-6)。
 - `ranking` と `closed` では `isOpen` が偽になり、`players` と `events` の書き込みが拒否される(R5-4)。
@@ -478,7 +476,7 @@ Spark の日次上限は、読み取り 50,000、書き込み 20,000(いずれ�
 `ranking.js` の単体テストで、次を確認する。
 
 - 抽選されていないマスを開けても、列として数えない。
-- 順位は、有効なビンゴを再検証したうえで `bingoAt` の先着順に決まる。
+- 順位は、有効なビンゴを再検証したうえで、ダブルビンゴ以上賞は `doubleAt`、ビンゴ賞は `bingoAt` の先着順に決まる。
 - ダブル以上賞のあふれが、ビンゴ賞の上位に入る。
 - 1人が複数のカテゴリに出ない。
 - 同順位の組が検出される。
@@ -491,7 +489,7 @@ Spark の日次上限は、読み取り 50,000、書き込み 20,000(いずれ�
 | # | 内容 | 提案 |
 |---|---|---|
 | 1 | 同順位の解消の範囲(R16-4) | 賞の対象範囲にかかる組だけ解消が必要とし、賞外の組は不要にする。じゃんけんの回数を減らせる |
-| 2 | `players` の更新範囲(R10-4) | `marked`、`bingoCount`、`bingoAt` だけを更新可とする。`card` と `name` の書き換えを防ぎ、R6-8 を Rules でも守る |
+| 2 | `players` の更新範囲(R10-4) | `marked`、`bingoCount`、`bingoAt`、`doubleAt` だけを更新可とする。`card` と `name` の書き換えを防ぎ、R6-8 を Rules でも守る |
 | 3 | `marked` と FREE | `marked` にインデックス12を含めない。FREE は常に開いているとして扱う |
 | 4 | `events` の購読範囲 | `at > joinedAt` で購読し、入室前のビンゴを読まない。読み取りを減らし、R8-6 も満たす |
 | 5 | じゃんけん結果の保存 | ホスト端末の `localStorage` に保存し、Firestore には書かない |
