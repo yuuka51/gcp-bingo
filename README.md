@@ -111,7 +111,7 @@ Gitleaks 8.30.1をチェックサム検証後に取得して実行します。
 
 ## 自動デプロイ
 
-`main` へのpushで、テストとsecret scanの成功後にGitHub ActionsがFirebase Hosting、Firestore Rules、Indexesをデプロイします。認証はGitHub OIDCとWorkload Identity Federationを使い、サービスアカウント鍵やFirebase CLIトークンは使いません。公式アイコンはCloud Storageの非公開バケットから取得します。初回設定と運用は [`docs/deploy.md`](docs/deploy.md) を参照してください。
+`main` へのpushで、テストとsecret scanの成功後にGitHub ActionsがFirebase Hosting、Firestore Rules、Indexesをデプロイします。認証はGitHub OIDCとWorkload Identity Federationを使い、サービスアカウント鍵やFirebase CLIトークンは使いません。公式アイコンは、デプロイのたびに公式ページで公開されているZIPから取得します(`scripts/fetch-gcp-icons.py`)。初回設定と運用は [`docs/deploy.md`](docs/deploy.md) を参照してください。
 
 ## 手動デプロイ
 

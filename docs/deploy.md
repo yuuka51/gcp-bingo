@@ -12,18 +12,19 @@ main へ push
   deploy (GitHub Environment: production)
     1. GitHub OIDCトークン → Workload Identity Federation → デプロイ用SAの短期認証
     2. Variables の FIREBASE_WEB_CONFIG から public/firebase-config.js を生成
-    3. gs://<ICON_BUCKET>/icons/*.svg を public/icons/ へ取得
+    3. 公式アイコンZIPを取得し、scripts/icon-sources.json の対応表で public/icons/ へ配置
     4. firebase deploy --only firestore:rules,firestore:indexes,hosting
 ```
 
 - サービスアカウント鍵、Firebase CLIトークンは使いません。GitHub Secretsにも何も登録しません。
 - 同時に走るデプロイは1本だけです(後続は前のデプロイ完了を待ちます)。
-- アイコンが1件も取得できない場合は、本番のアイコンを消さないようにデプロイを止めます。
+- 公式アイコンは、[Google Cloud公式アイコンページ](https://cloud.google.com/icons)で公開されているZIPをデプロイのたびに取得します。リポジトリにもGoogle Cloud側にも保存しません。
+- 対応表のアイコンが1件でも見つからない場合は、本番のアイコンを欠けさせないようにデプロイを止めます。
 - `main` へのpushでは `test` / `secret-scan` ワークフローも単独で動くため、テストが2回走ります。
 
 ## 初回設定
 
-以下はプロジェクトのオーナー権限を持つ担当者が一度だけ行います。`PROJECT_ID` などは実際の値に置き換えてください。
+以下はプロジェクトのオーナー権限を持つ担当者が一度だけ行います。`PROJECT_ID` などは実際の値に置き換えてください。手順1の `gcloud` は、ローカルに入っていなければ [Cloud Shell](https://shell.cloud.google.com/) で実行できます。どの手順もSpark(無料)プランのまま行えます。
 
 ### 1. Google Cloud側
 
@@ -34,7 +35,6 @@ REPO=yuuka51/gcp-bingo
 POOL=github
 PROVIDER=gcp-bingo
 SA=firebase-deployer
-ICON_BUCKET=${PROJECT_ID}-bingo-icons
 
 gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT_ID"
 
@@ -67,27 +67,21 @@ gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" --project "$PROJE
   --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/attribute.repository/${REPO}"
 
-# 公式アイコン置き場 (非公開バケット)
-gcloud storage buckets create "gs://${ICON_BUCKET}" --project "$PROJECT_ID" \
-  --location asia-northeast1 --uniform-bucket-level-access --public-access-prevention
-gcloud storage buckets add-iam-policy-binding "gs://${ICON_BUCKET}" \
-  --member "serviceAccount:${SA_EMAIL}" --role roles/storage.objectViewer
-
 echo "WIF_PROVIDER=projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL}/providers/${PROVIDER}"
 echo "DEPLOY_SERVICE_ACCOUNT=${SA_EMAIL}"
 ```
 
 `firebase deploy` が権限不足で失敗した場合は、エラーに出た権限を含む最小のロールだけを追加してください。オーナーや編集者ロールは付与しません。
 
-### 2. アイコンのアップロード
+### 2. アイコンの対応表
 
-[`icons.md`](icons.md) の手順で用意したSVGを、バケットの `icons/` へ置きます。ファイル名は `iconKey.svg`(小文字・数字・ハイフン)にしてください。それ以外の名前と `placeholder.svg` はCDで無視されます。
+デプロイで配置するアイコンは [`scripts/icon-sources.json`](../scripts/icon-sources.json) で決まります。お題の `iconKey` ごとに、どの公式ZIP(`core` / `category` / `legacy`)のどの名前のアイコンを使うかを書きます。お題を追加したら、対応表にも追加してください(単体テストで漏れを検出します)。対応表の選び方は [`icons.md`](icons.md) と [`icon-coverage.md`](icon-coverage.md) を参照してください。
+
+ローカルで確認する場合は、次を実行します。
 
 ```bash
-gcloud storage rsync public/icons "gs://${ICON_BUCKET}/icons" --exclude='^(placeholder\.svg|README\.md)$'
+python3 scripts/fetch-gcp-icons.py
 ```
-
-アイコンを差し替えただけでは再デプロイされません。Actionsタブから `deploy` を手動実行してください。
 
 ### 3. GitHub側
 
@@ -101,7 +95,6 @@ gcloud storage rsync public/icons "gs://${ICON_BUCKET}/icons" --exclude='^(place
 | `FIREBASE_PROJECT_ID` | FirebaseプロジェクトID |
 | `WIF_PROVIDER` | 手順1の最後に表示された `projects/.../providers/...` |
 | `DEPLOY_SERVICE_ACCOUNT` | 手順1の最後に表示されたSAのメールアドレス |
-| `ICON_BUCKET` | アイコン置き場のバケット名(`gs://` なし) |
 | `FIREBASE_WEB_CONFIG` | FirebaseコンソールのWebアプリ設定をJSONにしたもの(下記) |
 
 ```json
@@ -117,7 +110,7 @@ Firebase Web設定はデプロイ後にブラウザから見える公開情報�
 - イベント当日は `main` へマージしない。直前の変更は前日までにデプロイとリハーサルを終える。
 - デプロイ履歴は Actions の `deploy` 実行結果と、Firebaseコンソールの Hosting リリース履歴(メッセージにコミットSHAを記録)で確認する。
 - 問題が起きたら、FirebaseコンソールのHostingリリース履歴から前のバージョンへロールバックする。Rulesは修正をマージして再デプロイする。
-- 手動デプロイ(README「手動デプロイ」)も引き続き使える。その場合も `public/icons/` に公式アイコンがあることを確認してから実行する。
+- 手動デプロイ(README「手動デプロイ」)も引き続き使える。その場合も、先に `python3 scripts/fetch-gcp-icons.py` で `public/icons/` へ公式アイコンを配置してから実行する。
 
 ## 無効化
 

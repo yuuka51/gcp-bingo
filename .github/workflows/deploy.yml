@@ -38,7 +38,6 @@ jobs:
       id-token: write
     env:
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-      ICON_BUCKET: ${{ vars.ICON_BUCKET }}
     steps:
       - name: Check required variables
         env:
@@ -47,7 +46,7 @@ jobs:
           FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
         run: |
           missing=()
-          for name in FIREBASE_PROJECT_ID ICON_BUCKET WIF_PROVIDER DEPLOY_SERVICE_ACCOUNT FIREBASE_WEB_CONFIG; do
+          for name in FIREBASE_PROJECT_ID WIF_PROVIDER DEPLOY_SERVICE_ACCOUNT FIREBASE_WEB_CONFIG; do
             [[ -n "${!name}" ]] || missing+=("$name")
           done
           if (( ${#missing[@]} )); then
@@ -68,42 +67,20 @@ jobs:
       - name: Install Firebase CLI
         run: npm ci --prefix tests --ignore-scripts
 
+      - name: Fetch official icons
+        # 公開されている公式ZIPから scripts/icon-sources.json のアイコンを取り出す。
+        # 1件でも見つからなければ、本番のアイコンを欠けさせないようデプロイを止める。
+        run: python3 scripts/fetch-gcp-icons.py --output public/icons
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
 
-      - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-
       - name: Write Firebase web config
         env:
           FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
         run: node scripts/write-firebase-config.mjs public/firebase-config.js
-
-      - name: Fetch official icons from Cloud Storage
-        run: |
-          staging="$RUNNER_TEMP/icons"
-          mkdir -p "$staging"
-          gcloud storage rsync "gs://${ICON_BUCKET}/icons" "$staging"
-          count=0
-          for file in "$staging"/*.svg; do
-            [[ -e "$file" ]] || continue
-            name=$(basename "$file")
-            # iconKeyに使う小文字・数字・ハイフンだけを許可し、追跡中のplaceholderは上書きしない
-            if [[ ! "$name" =~ ^[a-z0-9-]+\.svg$ || "$name" == placeholder.svg ]]; then
-              echo "::warning::スキップ: $name"
-              continue
-            fi
-            cp "$file" "public/icons/$name"
-            count=$((count + 1))
-          done
-          echo "取得したアイコン: ${count}件"
-          if (( count == 0 )); then
-            echo "::error::gs://${ICON_BUCKET}/icons にSVGがありません。このままデプロイすると本番のアイコンが消えます。"
-            exit 1
-          fi
 
       - name: Deploy to Firebase
         run: >-

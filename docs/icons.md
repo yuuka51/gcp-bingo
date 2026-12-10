@@ -2,6 +2,19 @@
 
 Google Cloudの公式アイコンはリポジトリへコミットしません。本番を準備する担当者が、[Google Cloud Architecture Center](https://cloud.google.com/architecture/icons)から公式アイコン一式を取得し、利用条件を確認したうえで `public/icons/` に配置します。
 
+## お題のアイコンを自動で配置する
+
+お題(`public/samples/topics.pool.json`)の `iconKey` と公式ZIP内のアイコンの対応は [`scripts/icon-sources.json`](../scripts/icon-sources.json) にあります。次を実行すると、公式ページの3つのZIPを取得し、`public/icons/<iconKey>.svg` として配置します。CDのデプロイでも同じスクリプトを使います。
+
+```sh
+python3 scripts/fetch-gcp-icons.py
+```
+
+- `zip` は `core`(core-products-icons.zip)、`category`(category-icons.zip)、`legacy`(google-cloud-legacy-icons.zip)のいずれかです。
+- `name` は、`core` と `category` ではZIP内のフォルダ名(例: `Cloud Run`)、`legacy` ではフォルダ名(例: `dataflow`)です。
+- サービス別の最新アイコン(`core`)を優先し、ない場合はレガシー(`legacy`)を使います。どのサービスにどの種類があるかは [`icon-coverage.md`](icon-coverage.md) を参照してください。
+- 対応表のアイコンが1件でも見つからない場合は、失敗終了します。ダウンロード済みのZIPを使う場合は `--zip-dir` でディレクトリを指定します。
+
 ## ZIPから一覧とビンゴ用JSONを生成する
 
 公式ページからダウンロードした `category-icons.zip` と `core-products-icons.zip` を `~/Downloads/` に置き、リポジトリのルートで次を実行します。
